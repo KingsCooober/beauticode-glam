@@ -1,0 +1,16 @@
+{
+  "name": "KingsCooober glam catalog",
+  "plugins": [
+    {
+      "name": "beauticode-glam",
+      "url": "https://github.com/KingsCooober/beauticode-glam",
+      "category": "界面美化",
+      "npm": null,
+      "description": {
+        "zh": "壁纸插件增强版：后台静音修复、透明度统一（插件页/详情页/代码面板）、会话字体颜色、隐藏会话滚动条。基于 beauticode-dsh 1.0.30 的个人补丁分支，以 file/git 方式安装后不会被市场更新覆盖。",
+        "en": "Enhanced wallpaper plugin: background sound-leak fix, unified opacity (plugin page/detail/code panels), per-transcript text color, hidden scrollbar. Personal patch fork of beauticode-dsh 1.0.30; installs via git and is immune to market overwrites."
+      },
+      "git": "https://github.com/KingsCooober/beauticode-glam.git#main"
+    }
+  ]
+}
