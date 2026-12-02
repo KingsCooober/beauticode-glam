@@ -7,8 +7,8 @@
       "category": "界面美化",
       "npm": null,
       "description": {
-        "zh": "壁纸插件增强版：后台静音修复、透明度统一（插件页/详情页/代码面板）、会话字体颜色、隐藏会话滚动条。基于 beauticode-dsh 1.0.30 的个人补丁分支，以 file/git 方式安装后不会被市场更新覆盖。",
-        "en": "Enhanced wallpaper plugin: background sound-leak fix, unified opacity (plugin page/detail/code panels), per-transcript text color, hidden scrollbar. Personal patch fork of beauticode-dsh 1.0.30; installs via git and is immune to market overwrites."
+        "zh": "DeepSeek Harness 壁纸插件增强版：后台静音修复、透明度分区可调（目录栏 / 会话区 / 输入框各自独立）、会话字体颜色、隐藏滚动条；自带内置壁纸并在启动时自动设为「已保存主题」，内置预设背景可一键套用，并修复了 Windows 标题栏最小化/最大化/关闭按钮与新会话按钮的背景适配。基于 beauticode-dsh 1.0.30 的个人补丁分支。",
+        "en": "Enhanced wallpaper plugin for DeepSeek Harness: background audio-leak fix, per-region opacity (rail / conversation / composer), transcript text color, hidden scrollbars, a bundled wallpaper that is auto-registered as a saved theme, one-click preset backgrounds, and fixed Windows titlebar caption-button / new-session button backgrounds. Personal patch fork of beauticode-dsh 1.0.30."
       },
       "git": "https://github.com/KingsCooober/beauticode-glam.git#main"
     }
