@@ -199,7 +199,7 @@ html[data-bc-active="true"] body{
   --bc-surface-mix:var(--bc-rail-mix,20%);
   --bc-content-mix:var(--bc-chat-mix,20%);
   --dsw-alias-bg-base:color-mix(in srgb,#11141b var(--bc-chat-mix,20%),transparent);
-  --dsw-specific-sidebar-fill:color-mix(in srgb,#11141b var(--bc-rail-mix,20%),transparent);
+  --dsw-specific-sidebar-fill:rgb(17 20 27 / var(--bc-rail-mix,20%));
   --dsw-alias-bg-layer-1:color-mix(in srgb,#1a1e27 var(--bc-chat-mix,20%),transparent);
   --dsw-alias-bg-layer-2:color-mix(in srgb,#232833 var(--bc-chat-mix,20%),transparent);
   --dsw-alias-bg-overlay:color-mix(in srgb,#11141b var(--bc-chat-mix,20%),transparent);
@@ -212,6 +212,8 @@ html[data-bc-active="true"] body{
   --dsw-alias-tooltip-bg:color-mix(in srgb,var(--dsw-static-neutral-bluish-750) var(--bc-surface-mix),transparent);
   --dsw-alias-toast-bg:color-mix(in srgb,var(--dsw-static-neutral-bluish-750) var(--bc-surface-mix),transparent);
   --dsw-alias-button-floating-fill:color-mix(in srgb,var(--dsw-static-neutral-bluish-850) var(--bc-surface-mix),transparent);
+  --dsw-alias-button-elevated-fill:color-mix(in srgb,var(--dsw-static-neutral-bluish-750) var(--bc-surface-mix),transparent);
+  --dsw-alias-button-floating-hover:color-mix(in srgb,var(--dsw-static-neutral-bluish-700) var(--bc-surface-mix),transparent);
   --dsw-specific-bubble:color-mix(in srgb,var(--dsw-static-neutral-bluish-850) var(--bc-content-mix),transparent);
   --dsw-specific-bubble-highlight:color-mix(in srgb,var(--dsw-static-neutral-bluish-750) var(--bc-content-mix),transparent);
   --dsw-alias-state-warn-tertiary:color-mix(in srgb,var(--dsw-static-amber-900) var(--bc-content-mix),transparent);
@@ -228,7 +230,7 @@ html[data-bc-active="true"] body{
 }
 html[data-bc-resolved-tone="light"][data-bc-active="true"] body{
   --dsw-alias-bg-base:color-mix(in srgb,#f8fafc var(--bc-chat-mix,20%),transparent);
-  --dsw-specific-sidebar-fill:color-mix(in srgb,#f8fafc var(--bc-rail-mix,20%),transparent);
+  --dsw-specific-sidebar-fill:rgb(248 250 252 / var(--bc-rail-mix,20%));
   --dsw-alias-bg-layer-1:color-mix(in srgb,#fff var(--bc-chat-mix,20%),transparent);
   --dsw-alias-bg-layer-2:color-mix(in srgb,#f8fafc var(--bc-chat-mix,20%),transparent);
   --dsw-alias-bg-overlay:color-mix(in srgb,#fff var(--bc-chat-mix,20%),transparent);
@@ -240,6 +242,8 @@ html[data-bc-resolved-tone="light"][data-bc-active="true"] body{
   --dsw-alias-tooltip-bg:color-mix(in srgb,var(--dsw-static-neutral-bluish-850) var(--bc-surface-mix),transparent);
   --dsw-alias-toast-bg:color-mix(in srgb,var(--dsw-static-neutral-bluish-800) var(--bc-surface-mix),transparent);
   --dsw-alias-button-floating-fill:color-mix(in srgb,var(--dsw-static-neutral-bluish-00) var(--bc-surface-mix),transparent);
+  --dsw-alias-button-elevated-fill:color-mix(in srgb,#0f1115 10%,transparent);
+  --dsw-alias-button-floating-hover:color-mix(in srgb,#0f1115 16%,transparent);
   --dsw-specific-bubble:color-mix(in srgb,var(--dsw-static-deepseek-50) var(--bc-content-mix),transparent);
   --dsw-specific-bubble-highlight:color-mix(in srgb,var(--dsw-static-deepseek-200) var(--bc-content-mix),transparent);
   --dsw-alias-state-warn-tertiary:color-mix(in srgb,var(--dsw-static-amber-100) var(--bc-content-mix),transparent);
