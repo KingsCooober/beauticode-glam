@@ -8,13 +8,13 @@ export const ATMOSPHERE_PRESETS = Object.freeze({
   internal: Object.freeze({
     id: "internal",
     name: "Internal",
-    file: "bg-internal.jpg",
+    file: "bg-internal.png",
     tone: "light",
   }),
   infernal: Object.freeze({
     id: "infernal",
     name: "Infernal",
-    file: "bg-infernal.jpg",
+    file: "bg-infernal.png",
     tone: "dark",
   }),
 });
@@ -44,7 +44,7 @@ export function themeAssetsDir() {
     if (
       fs.existsSync(path.join(dir, "bg-canvas-4k.png")) ||
       fs.existsSync(path.join(dir, "bg-canvas.png")) ||
-      fs.existsSync(path.join(dir, "bg-internal.jpg"))
+      fs.existsSync(path.join(dir, "bg-internal.png"))
     ) {
       return dir;
     }
