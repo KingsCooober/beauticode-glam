@@ -212,10 +212,12 @@ html[data-bc-active="true"] body{
   --dsw-alias-tooltip-bg:color-mix(in srgb,var(--dsw-static-neutral-bluish-750) var(--bc-surface-mix),transparent);
   --dsw-alias-toast-bg:color-mix(in srgb,var(--dsw-static-neutral-bluish-750) var(--bc-surface-mix),transparent);
   --dsw-alias-button-floating-fill:color-mix(in srgb,var(--dsw-static-neutral-bluish-850) var(--bc-surface-mix),transparent);
-  /* 凸起按钮直接复用输入框底色（InputBar 用的就是 input-major），
-     两者浓度天然一致；悬停取 layer-1（亮一档）。 */
-  --dsw-alias-button-elevated-fill:var(--dsw-specific-input-major);
-  --dsw-alias-button-floating-hover:var(--dsw-alias-bg-layer-1);
+  /* 凸起按钮直接复用输入框的填充色：输入框（[data-composer-card]）在
+     readability.js 里被映射为 --bc-composer-fill（独立旋钮，默认 100%），
+     侧栏不在那个作用域内，所以这里直接引用该变量而不是 input-major。
+     悬停叠一点文字色，随明暗自动变亮/变深。 */
+  --dsw-alias-button-elevated-fill:var(--bc-composer-fill);
+  --dsw-alias-button-floating-hover:color-mix(in srgb,var(--bc-composer-fill) 92%,var(--dsw-alias-label-primary));
   --dsw-specific-bubble:color-mix(in srgb,var(--dsw-static-neutral-bluish-850) var(--bc-content-mix),transparent);
   --dsw-specific-bubble-highlight:color-mix(in srgb,var(--dsw-static-neutral-bluish-750) var(--bc-content-mix),transparent);
   --dsw-alias-state-warn-tertiary:color-mix(in srgb,var(--dsw-static-amber-900) var(--bc-content-mix),transparent);
@@ -244,8 +246,8 @@ html[data-bc-resolved-tone="light"][data-bc-active="true"] body{
   --dsw-alias-tooltip-bg:color-mix(in srgb,var(--dsw-static-neutral-bluish-850) var(--bc-surface-mix),transparent);
   --dsw-alias-toast-bg:color-mix(in srgb,var(--dsw-static-neutral-bluish-800) var(--bc-surface-mix),transparent);
   --dsw-alias-button-floating-fill:color-mix(in srgb,var(--dsw-static-neutral-bluish-00) var(--bc-surface-mix),transparent);
-  --dsw-alias-button-elevated-fill:var(--dsw-specific-input-major);
-  --dsw-alias-button-floating-hover:var(--dsw-alias-bg-layer-1);
+  --dsw-alias-button-elevated-fill:var(--bc-composer-fill);
+  --dsw-alias-button-floating-hover:color-mix(in srgb,var(--bc-composer-fill) 92%,var(--dsw-alias-label-primary));
   --dsw-specific-bubble:color-mix(in srgb,var(--dsw-static-deepseek-50) var(--bc-content-mix),transparent);
   --dsw-specific-bubble-highlight:color-mix(in srgb,var(--dsw-static-deepseek-200) var(--bc-content-mix),transparent);
   --dsw-alias-state-warn-tertiary:color-mix(in srgb,var(--dsw-static-amber-100) var(--bc-content-mix),transparent);
