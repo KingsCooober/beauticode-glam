@@ -1,5 +1,20 @@
 # 更新日志
 
+## 1.0.2 — 2026-12-02
+
+### 修复（Windows 界面适配）
+
+- **右上角最小化/最大化/关闭的底色算错**：Electron 的 preload 用一个隐藏元素读 `--dsw-specific-sidebar-fill`，再用 **canvas** 把它转成颜色传给 `setTitleBarOverlay`；canvas 不认 `color-mix()`，于是底色落成实色块。该变量改用 `rgb(R G B / alpha)` 语法后恢复正常。
+- **切壁纸后标题栏颜色不刷新**：preload 的观察器只盯 `body` 的 `style`/`data-ds-dark-theme`、`html` 的 `lang`、`head`，看不到插件写的 `data-bc-*`。现在在 `syncDshTheme()`、`updateCommittedDom()` 里主动触发一次，并新增 MutationObserver 兜底（覆盖画窗等特殊壁纸）。
+- **左侧「新会话」按钮是白色贴片**：该按钮取 `--dsw-alias-button-elevated-fill`（主题纯白）。改为直接引用 `--bc-composer-fill`，与底部输入框同源同值，跟随「输入框不透明度」滑块。
+
+### 变更
+
+- 内置预设背景（画窗 / Internal / Infernal）替换为指定壁纸，移除上游 Internal Beyond 素材（CC BY-NC-SA 4.0），`presets.mjs` 与 `NOTICE.md` 同步。
+- 壁纸包精简为单张（`wallpapers/screenshot-20261201-174947.png`）。
+- 根 `package.json` 的 `files` 加入 `wallpapers`，市场安装时也会带上内置壁纸（与预设图同一 blob，不额外占体积）。
+- 版本号统一到 1.0.2（根清单 + 插件子目录）。
+
 ## 1.0.1 — 2026-12-02
 
 ### 修复

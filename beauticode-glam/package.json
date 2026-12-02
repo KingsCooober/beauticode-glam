@@ -1,6 +1,6 @@
 {
   "name": "beauticode-glam",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "DeepSeek Harness 壁纸插件增强版：后台静音修复、透明度统一、会话字体颜色、隐藏滚动条，并自带一张预置壁纸（基于 beauticode-dsh 1.0.30 的个人补丁分支）",
   "type": "module",
   "main": "./index.mjs",
