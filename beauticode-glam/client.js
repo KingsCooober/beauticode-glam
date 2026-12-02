@@ -578,6 +578,15 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
   function syncDshTheme() {
     const tone = resolvedTone();
     document.documentElement.dataset.bcResolvedTone = tone;
+    // Windows 标题栏（最小化/最大化/关闭）的底色由 preload 用 canvas 读取
+    // --dsw-specific-sidebar-fill，再经 IPC 交给 setTitleBarOverlay。preload 只观察
+    // body 的 style / data-ds-dark-theme、html 的 lang、head 的变化；本插件改的是
+    // html 上的 data-bc-*，不在监听范围内，所以切壁纸/换色调后标题栏会停在旧颜色。
+    // 这里点一下 body.style 让 preload 重新采样一次；本插件的 themeObserver 不监听
+    // body.style（只监听 data-ds-dark-theme），因此不会形成回环。
+    if (document.body) {
+      document.body.style.setProperty("--bc-overlay-sync", String(Date.now()));
+    }
     return isDshThemeSynced(tone);
   }
 
@@ -1558,6 +1567,12 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
   }
 
   function updateCommittedDom(payload, videoReady = true) {
+    // 背景提交后让 Windows 标题栏底色重新采样：preload 只观察 body 的 style /
+    // data-ds-dark-theme、html 的 lang、head 变动，插件改的是 html 的 data-bc-*。
+    // 不清空这条，切壁纸后最小化/最大化/关闭的底色会停在上一张图的取值。
+    if (document.body) {
+      document.body.style.setProperty("--bc-overlay-sync", String(Date.now()));
+    }
     document.documentElement.dataset.bcGeneration = String(payload.generation);
     document.documentElement.removeAttribute("data-bc-pending-generation");
     if (payload.media === "clear") {
