@@ -590,6 +590,24 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     return isDshThemeSynced(tone);
   }
 
+  // 兜底：切壁纸、换色调、进出画窗模式都会改 html 上的 data-bc-*，而 preload 的
+  // 观察器只认 body 的 style / data-ds-dark-theme、html 的 lang、head，看不到这些。
+  // 这里统一补一次采样，避免标题栏停在上一张图的颜色（画窗模式尤其容易漏）。
+  const overlaySyncObserver = new MutationObserver(() => {
+    if (document.body) {
+      document.body.style.setProperty("--bc-overlay-sync", String(Date.now()));
+    }
+  });
+  overlaySyncObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: [
+      "data-bc-active",
+      "data-bc-resolved-tone",
+      "data-bc-gallery",
+      "data-bc-dim-user",
+    ],
+  });
+
   function scheduleDshThemeSync() {
     if (themeSyncQueued) return;
     themeSyncQueued = true;
