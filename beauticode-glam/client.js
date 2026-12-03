@@ -231,6 +231,11 @@ html[data-bc-active="true"] body{
   --dsw-alias-markdown-placeholder:color-mix(in srgb,var(--dsw-static-neutral-bluish-850) var(--bc-content-mix),transparent);
   --dsw-alias-markdown-code-segment-selected:color-mix(in srgb,var(--dsw-static-neutral-bluish-800) var(--bc-content-mix),transparent);
   --dsw-alias-markdown-code-segment-unselected:color-mix(in srgb,var(--dsw-static-neutral-bluish-900) var(--bc-content-mix),transparent);
+  /* diff 行底色：跟随会话区（chat 旋钮）抬一档，保底 55% 让增删配色仍可辨认 */
+  --dsw-alias-file-diff-added-bg:color-mix(in srgb,rgb(31 49 36) min(100%,calc(var(--bc-chat-mix,20%) + 55%)),transparent);
+  --dsw-alias-file-diff-added-gutter:color-mix(in srgb,rgb(19 32 22) min(100%,calc(var(--bc-chat-mix,20%) + 55%)),transparent);
+  --dsw-alias-file-diff-deleted-bg:color-mix(in srgb,rgb(60 31 27) min(100%,calc(var(--bc-chat-mix,20%) + 55%)),transparent);
+  --dsw-alias-file-diff-deleted-gutter:color-mix(in srgb,rgb(40 19 14) min(100%,calc(var(--bc-chat-mix,20%) + 55%)),transparent);
 }
 html[data-bc-resolved-tone="light"][data-bc-active="true"] body{
   --dsw-alias-bg-base:color-mix(in srgb,#f8fafc var(--bc-chat-mix,20%),transparent);
@@ -261,6 +266,10 @@ html[data-bc-resolved-tone="light"][data-bc-active="true"] body{
   --dsw-alias-markdown-placeholder:color-mix(in srgb,var(--dsw-static-neutral-bluish-60) var(--bc-content-mix),transparent);
   --dsw-alias-markdown-code-segment-selected:color-mix(in srgb,var(--dsw-static-neutral-bluish-00) var(--bc-content-mix),transparent);
   --dsw-alias-markdown-code-segment-unselected:color-mix(in srgb,var(--dsw-static-neutral-bluish-75) var(--bc-content-mix),transparent);
+  --dsw-alias-file-diff-added-bg:color-mix(in srgb,rgb(230 244 231) min(100%,calc(var(--bc-chat-mix,20%) + 55%)),transparent);
+  --dsw-alias-file-diff-added-gutter:color-mix(in srgb,rgb(237 247 237) min(100%,calc(var(--bc-chat-mix,20%) + 55%)),transparent);
+  --dsw-alias-file-diff-deleted-bg:color-mix(in srgb,rgb(252 230 226) min(100%,calc(var(--bc-chat-mix,20%) + 55%)),transparent);
+  --dsw-alias-file-diff-deleted-gutter:color-mix(in srgb,rgb(253 236 233) min(100%,calc(var(--bc-chat-mix,20%) + 55%)),transparent);
 }
 /* The cards listed under 本轮文件改动 (the deliverables grid) do not read an
    alias token: the module root derives its own --deliverable-fill /

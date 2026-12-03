@@ -197,10 +197,10 @@ html[data-bc-active="true"] :is(
   [data-tool],
   [data-presented-file]
 ){
-  /* 浓度跟会话输入框（composer 旋钮）一致：这些卡片是会话流的主体，
-     用户期望它们与输入框融为同一层。 */
-  --dsw-alias-card-fill:var(--bc-composer-fill);
-  --dsw-alias-card-fill-hover:var(--bc-composer-fill);
+  /* 浓度跟会话区（chat 旋钮）一致：卡片与消息流同层，调会话区透明度时一起变。
+     之前挂的是输入框旋钮，默认 100% 会整块糊死壁纸。 */
+  --dsw-alias-card-fill:color-mix(in srgb,var(--bc-readable-base) var(--bc-chat-mix,20%),transparent);
+  --dsw-alias-card-fill-hover:color-mix(in srgb,var(--bc-readable-base) var(--bc-chat-mix,20%),transparent);
   /* 会话流内的中性 Tag（退出码徽章 tone=neutral 读 bg-module-platform）：
      body 级该 token 跟随 rail 浓度，会话区调透明时徽章纹丝不动；在这里
      改挂 composer 浓度。菜单/浮层等真正的 chrome 不在卡片内，不受影响。 */
