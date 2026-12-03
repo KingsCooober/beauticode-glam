@@ -140,6 +140,11 @@ html[data-bc-active="true"][data-bc-resolved-tone="light"] body{
 html[data-bc-active="true"] body{
   --bc-panel-fill:color-mix(in srgb,var(--bc-readable-base) var(--bc-panel-mix),transparent);
   --bc-composer-fill:color-mix(in srgb,var(--bc-readable-base) var(--bc-composer-mix),transparent);
+  /* 卡片级底色默认跟会话区（chat 旋钮）。右侧的变更/预览分栏（diff、代码对比、
+     文件预览）不在 [data-changed-files] 卡片作用域内，拿不到下面那条 composer
+     覆盖，会退回 DSH 主题里不透明的 card-fill，压在壁纸上是死白一块。 */
+  --dsw-alias-card-fill:color-mix(in srgb,var(--bc-readable-base) var(--bc-chat-mix,20%),transparent);
+  --dsw-alias-card-fill-hover:color-mix(in srgb,var(--bc-readable-base) var(--bc-chat-mix,20%),transparent);
 }
 /* 会话字体颜色：默认跟随主题 label token，各自明暗有别。用户设色时只作用于
    消息正文——data-conversation-scroll 下 composer 座位的兄弟节点（对话流）。
