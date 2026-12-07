@@ -13,6 +13,7 @@ import {
   DEFAULT_DISPLAY_MODES,
   DISPLAY_ALIGN_MODES,
   DISPLAY_FIT_MODES,
+  DISPLAY_ROTATE_STEPS,
   readDisplayModes,
   writeDisplayModes,
 } from "./vendor/core/display-modes.js";
@@ -157,7 +158,16 @@ function normalizeVolume(value) {
   return Math.min(100, Math.max(0, Math.round(Number(value))));
 }
 
-const MODE_KEYS = ["fish", "muted", "tone", "volume", "foregroundOnly", "fit", "align"];
+const MODE_KEYS = [
+  "fish",
+  "muted",
+  "tone",
+  "volume",
+  "foregroundOnly",
+  "fit",
+  "align",
+  "rotate",
+];
 
 function publicStatus(current, modes, clients, clientStates) {
   const states = [...clientStates.values()];
@@ -559,7 +569,8 @@ export function apply(ctx, config = {}) {
             ("volume" in body && !validVolume(body.volume)) ||
             ("foregroundOnly" in body && typeof body.foregroundOnly !== "boolean") ||
             ("fit" in body && !DISPLAY_FIT_MODES.includes(body.fit)) ||
-            ("align" in body && !DISPLAY_ALIGN_MODES.includes(body.align))
+            ("align" in body && !DISPLAY_ALIGN_MODES.includes(body.align)) ||
+            ("rotate" in body && !DISPLAY_ROTATE_STEPS.includes(Number(body.rotate)))
           ) {
             sendJson(res, 400, { ok: false, error: "显示模式载荷无效。" });
             return;
@@ -573,6 +584,7 @@ export function apply(ctx, config = {}) {
           }
           if (DISPLAY_FIT_MODES.includes(body.fit)) modes.fit = body.fit;
           if (DISPLAY_ALIGN_MODES.includes(body.align)) modes.align = body.align;
+          if (DISPLAY_ROTATE_STEPS.includes(Number(body.rotate))) modes.rotate = Number(body.rotate);
           // Single-knob edits have to stay coherent, so the two audio controls
           // can never describe different things: 0% is silence (mute), an
           // audible level implies sound (unmute), and un-muting a 0% level would

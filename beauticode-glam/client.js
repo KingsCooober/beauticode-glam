@@ -21,6 +21,8 @@
     fit: "cover",
     // 水平位置：left 靠左 / center 居中 / right 靠右（竖屏视频在 contain 下最明显）
     align: "center",
+    // 顺时针旋转角度：0 / 90 / 180 / 270，每次 +90 循环
+    rotate: 0,
   };
   // 标题栏按钮的两个本地开关（只影响当前页面，不写宿主配置）：
   //   userPaused  —— 「暂停」：视频停在当前帧，壁纸仍在（图片/封面可见）。
@@ -357,6 +359,18 @@ html[data-bc-fit-align="left"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-fit-align="left"] #beauticode-bg-stage .beauticode-media-slot video{object-position:left center}
 html[data-bc-fit-align="right"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-fit-align="right"] #beauticode-bg-stage .beauticode-media-slot video{object-position:right center}
+/* 顺时针旋转（90/180/270）。90 与 270 把元素宽高按视口互换并居中，
+   否则旋转后四角会露空；180 只需翻面。旋转与 object-fit / object-position 叠加生效。 */
+html[data-bc-rotate="90"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="90"] #beauticode-bg-stage .beauticode-media-slot video,
+html[data-bc-rotate="270"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="270"] #beauticode-bg-stage .beauticode-media-slot video{inset:auto;top:50%;left:50%;width:100vh;height:100vw}
+html[data-bc-rotate="90"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="90"] #beauticode-bg-stage .beauticode-media-slot video{transform:translate(-50%,-50%) rotate(90deg)}
+html[data-bc-rotate="270"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="270"] #beauticode-bg-stage .beauticode-media-slot video{transform:translate(-50%,-50%) rotate(270deg)}
+html[data-bc-rotate="180"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="180"] #beauticode-bg-stage .beauticode-media-slot video{transform:rotate(180deg)}
 /* tile：<img> 不能重复，隐藏它，由舞台的 background-repeat 负责平铺 */
 html[data-bc-fit-tile="true"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-fit-tile="true"] #beauticode-bg-stage .beauticode-media-slot video{visibility:hidden}
@@ -811,6 +825,7 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       foregroundOnly: desiredModes.foregroundOnly === true,
       fit: desiredModes.fit,
       align: desiredModes.align,
+      rotate: desiredModes.rotate,
       tone: document.documentElement.dataset.bcTone || "dark",
       resolvedTone: effectiveTone,
       themeSynced: isDshThemeSynced(effectiveTone),
@@ -2026,6 +2041,7 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     const fit = desiredModes.fit;
     root.dataset.bcFit = fit;
     root.dataset.bcFitAlign = desiredModes.align;
+    root.dataset.bcRotate = String(desiredModes.rotate);
     const stage = document.getElementById("beauticode-bg-stage");
     if (!stage) return;
     // 平铺靠舞台的 background-repeat 实现，只能用静态位图。视频壁纸的 slot 里
@@ -2066,6 +2082,9 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     }
     if (["left", "center", "right"].includes(payload.align)) {
       desiredModes.align = payload.align;
+    }
+    if ([0, 90, 180, 270].includes(Number(payload.rotate))) {
+      desiredModes.rotate = Number(payload.rotate);
     }
     applyWallpaperFit();
     document.documentElement.dataset.bcTone = desiredModes.tone;
@@ -2144,6 +2163,9 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     let toggleBtn = null;
     // 「选择背景视频」按钮：点一下弹系统文件选择器，选完直接播。
     let pickBtn = null;
+    // 对齐（左/中/右循环）与旋转（每次 +90°）也放在这块工具栏里。
+    let alignBtn = null;
+    let rotateBtn = null;
     let boundVideo = null;
     let scrubbing = false;
 
@@ -2208,6 +2230,28 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       pickBtn.innerHTML = ICON_VIDEO;
       pickBtn.addEventListener("click", pickVideoFile);
 
+      // 水平位置：点一次循环 左 → 中 → 右；图标随当前值变化。
+      alignBtn = document.createElement("button");
+      alignBtn.type = "button";
+      alignBtn.className = "beauticode-align";
+      alignBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const order = ["left", "center", "right"];
+        const next = order[(order.indexOf(desiredModes.align) + 1) % order.length] ?? "center";
+        void pushMode({ align: next });
+      });
+
+      // 旋转：点一次顺时针 +90°，0/90/180/270 循环。
+      rotateBtn = document.createElement("button");
+      rotateBtn.type = "button";
+      rotateBtn.className = "beauticode-rotate";
+      rotateBtn.innerHTML = ICON_ROTATE;
+      rotateBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const next = (Number(desiredModes.rotate || 0) + 90) % 360;
+        void pushMode({ rotate: next });
+      });
+
       pauseBtn.addEventListener("click", (event) => {
         event.stopPropagation();
         // 有视频就翻转暂停态；纯图片壁纸时该按钮无意义，直接忽略。
@@ -2230,8 +2274,8 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
         update();
       });
 
-      // 进度条在左、按钮分两侧：暂停在进度条左侧，选视频与开关在最右。
-      host.append(pauseBtn, range, label, pickBtn, toggleBtn);
+      // 进度条在左：暂停 → 进度 → 时间，其余按钮靠右（对齐、旋转、选视频、开关）。
+      host.append(pauseBtn, range, label, alignBtn, rotateBtn, pickBtn, toggleBtn);
       corner.append(host);
       renderButtons();
       // input=按住拖动，change=松手提交：拖动期间暂停同步，松手才 seek，
@@ -2264,6 +2308,8 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       pauseBtn = null;
       toggleBtn = null;
       pickBtn = null;
+      alignBtn = null;
+      rotateBtn = null;
       scrubbing = false;
       bindVideo(null);
     }
@@ -2280,6 +2326,15 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8z" stroke-linecap="round"/><path d="M3 13 13 3" stroke-linecap="round"/></svg>';
     const ICON_VIDEO =
       '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.8" y="3.8" width="8.6" height="8.4" rx="1.6"/><path d="M10.4 7.3 14 5.4v5.2l-3.6-1.9" stroke-linejoin="round"/></svg>';
+    // 对齐图标：三条横线，落位跟着当前对齐方式走。
+    const ICON_ALIGN_LEFT =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7M2.5 12h8.5"/></svg>';
+    const ICON_ALIGN_CENTER =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M3.5 12h9"/></svg>';
+    const ICON_ALIGN_RIGHT =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M6.5 8h7M5 12h8.5"/></svg>';
+    const ICON_ROTATE =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6" stroke-linecap="round"/><path d="M13.3 2.4v3.2h-3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
     // ---- 标题栏「选择背景视频」：点一下弹系统文件选择器，选中即播放 ----
     // 走 /ui/pick（原生 OpenFileDialog）→ /ui/apply-picked（source:"local"
@@ -2320,6 +2375,24 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       return data;
     }
 
+    // 对齐/旋转的写入：本地先改（点击立刻看到效果），失败回滚。宿主持久化后
+    // 会通过 SSE 广播回来，数值一致，不会造成重复翻转。
+    async function pushMode(patch) {
+      const previous = {};
+      for (const key of Object.keys(patch)) previous[key] = desiredModes[key];
+      Object.assign(desiredModes, patch);
+      applyWallpaperFit();
+      renderButtons();
+      try {
+        await uiPost("/__beauticode/ui/mode", patch);
+      } catch (error) {
+        Object.assign(desiredModes, previous);
+        applyWallpaperFit();
+        renderButtons();
+        toast(error instanceof Error ? error.message : String(error));
+      }
+    }
+
     async function pickVideoFile(event) {
       event?.stopPropagation?.();
       if (!pickBtn || pickBtn.disabled) return;
@@ -2355,6 +2428,28 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       toggleBtn.innerHTML = hidden ? ICON_OFF : ICON_ON;
       toggleBtn.setAttribute("aria-label", hidden ? "开启背景壁纸" : "关闭背景壁纸");
       toggleBtn.setAttribute("aria-pressed", String(hidden));
+
+      // 对齐按钮的图标 = 当前落位，点击切到下一个。
+      if (alignBtn) {
+        const align = desiredModes.align || "center";
+        const alignLabel = { left: "靠左", center: "居中", right: "靠右" }[align] ?? "居中";
+        alignBtn.innerHTML =
+          align === "left"
+            ? ICON_ALIGN_LEFT
+            : align === "right"
+              ? ICON_ALIGN_RIGHT
+              : ICON_ALIGN_CENTER;
+        alignBtn.title = `壁纸水平位置：${alignLabel}（点击切换）`;
+        alignBtn.setAttribute("aria-label", `壁纸水平位置：${alignLabel}，点击切换`);
+      }
+
+      // 旋转按钮角度写进提示，图标固定顺时针。
+      if (rotateBtn) {
+        const deg = Number(desiredModes.rotate || 0);
+        rotateBtn.title = `顺时针旋转（当前 ${deg}°，点击 +90°）`;
+        rotateBtn.setAttribute("aria-label", `顺时针旋转壁纸，当前 ${deg} 度`);
+        rotateBtn.dataset.deg = String(deg);
+      }
     }
 
     function update() {

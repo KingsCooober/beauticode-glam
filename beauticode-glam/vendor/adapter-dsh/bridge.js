@@ -171,6 +171,18 @@ export class DshHostApplier {
             ...(result.error ? { error: result.error } : {}),
         };
     }
+    async setRotate(rotate) {
+        const deg = [0, 90, 180, 270].includes(Number(rotate)) ? Number(rotate) : 0;
+        const result = await this.#setMode({ rotate: deg });
+        return {
+            ok: result.ok,
+            rotate: result.modes && Number.isFinite(Number(result.modes.rotate))
+                ? Number(result.modes.rotate)
+                : deg,
+            sessions: result.sessions,
+            ...(result.error ? { error: result.error } : {}),
+        };
+    }
     async getPlaybackPosition() {
         const status = await this.status();
         const playback = status.playback;

@@ -88,6 +88,7 @@ export class DshSession {
         this.foregroundOnly = storedModes.foregroundOnly;
         this.fit = storedModes.fit ?? "cover";
         this.align = storedModes.align ?? "center";
+        this.rotate = storedModes.rotate ?? 0;
         this.backgroundTone = storedModes.tone;
         this.releaseLock = await acquireDshInjectorLock(this.dataRoot);
         try {
@@ -571,6 +572,28 @@ export class DshSession {
             return {
                 ok: false,
                 align: this.align,
+                sessions: 0,
+                error: error instanceof Error ? error.message : String(error),
+            };
+        }
+    }
+    async setRotate(rotate) {
+        if (!this.releaseLock || this.closed || !this.host) {
+            return { ok: false, rotate: this.rotate ?? 0, sessions: 0, error: "Session is not started" };
+        }
+        const deg = [0, 90, 180, 270].includes(Number(rotate)) ? Number(rotate) : 0;
+        this.rotate = deg;
+        try {
+            const result = await this.host.setRotate(deg);
+            if (result.ok && Number.isFinite(Number(result.rotate))) {
+                this.rotate = Number(result.rotate);
+            }
+            return result;
+        }
+        catch (error) {
+            return {
+                ok: false,
+                rotate: this.rotate,
                 sessions: 0,
                 error: error instanceof Error ? error.message : String(error),
             };

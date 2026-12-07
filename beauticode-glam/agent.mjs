@@ -553,6 +553,31 @@ export function createBeauticodeActions(dataRootOrOptions) {
       };
     },
 
+    async setRotate(rotate, signal) {
+      const deg = Number(rotate);
+      if (![0, 90, 180, 270].includes(deg)) {
+        fail("rotate 必须是 0/90/180/270 之一。");
+      }
+      const resolved = await backend();
+      const result =
+        resolved.kind === "tray"
+          ? await request({
+              method: "POST",
+              path: "/mode",
+              body: { rotate: deg },
+              signal,
+              timeoutMs: QUICK_TIMEOUT_MS,
+            })
+          : await resolved.session.setRotate(deg);
+      if (result.ok === false) fail(result.error || "无法旋转壁纸。");
+      return {
+        ok: true,
+        rotate: Number.isFinite(Number(result.rotate)) ? Number(result.rotate) : deg,
+        message: deg === 0 ? "壁纸旋转已复位。" : `壁纸已顺时针旋转至 ${deg}°。`,
+        sessions: result.sessions ?? 0,
+      };
+    },
+
     async setMuted(muted, signal) {
       const resolved = await backend();
       const want = Boolean(muted);

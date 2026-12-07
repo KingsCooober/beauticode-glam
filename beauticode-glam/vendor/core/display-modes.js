@@ -19,6 +19,7 @@ export const DEFAULT_DISPLAY_MODES = Object.freeze({
     foregroundOnly: false,
     fit: "cover",
     align: "center",
+    rotate: 0,
 });
 
 /**
@@ -41,6 +42,12 @@ export const DISPLAY_FIT_MODES = Object.freeze(["cover", "contain", "fill", "til
 export const DISPLAY_ALIGN_MODES = Object.freeze(["left", "center", "right"]);
 
 /**
+ * 壁纸顺时针旋转角度（度）。只有四个正交档位，避免任意角度导致边缘留白：
+ *   0 / 90 / 180 / 270，每点一次 +90 循环。
+ */
+export const DISPLAY_ROTATE_STEPS = Object.freeze([0, 90, 180, 270]);
+
+/**
  * The keys that survive a restart. `fish` is deliberately excluded: 摸鱼 mode
  * hides the whole DSH UI (html[data-bc-fish] hides #root) and the only way back
  * is the beauticode_set_fish tool, so restoring it across a restart would open
@@ -54,6 +61,7 @@ export const PERSISTED_DISPLAY_MODES = Object.freeze([
     "foregroundOnly",
     "fit",
     "align",
+    "rotate",
 ]);
 
 function clampVolume(value) {
@@ -76,6 +84,9 @@ export function normalizeDisplayModes(value) {
         align: DISPLAY_ALIGN_MODES.includes(input.align)
             ? input.align
             : DEFAULT_DISPLAY_MODES.align,
+        rotate: DISPLAY_ROTATE_STEPS.includes(Number(input.rotate))
+            ? Number(input.rotate)
+            : DEFAULT_DISPLAY_MODES.rotate,
     };
 }
 
