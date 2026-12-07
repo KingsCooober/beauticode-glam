@@ -2193,7 +2193,12 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     }
 
     function ensureDom() {
-      if (host?.isConnected) return true;
+      if (host?.isConnected) {
+        // DSH 重渲染可能把外部节点挤到末尾，这里每秒纠正回角槽最左。
+        const parent = host.parentElement;
+        if (parent && parent.firstElementChild !== host) parent.prepend(host);
+        return true;
+      }
       // 角槽由 DSH 惰性渲染（进会话页才出现，路由切换可能整个重建），
       // 所以每次都重新查询，不做一次性缓存。
       const corner = document.querySelector("[data-conversation-header-corner]");
@@ -2276,7 +2281,11 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
 
       // 进度条在左：暂停 → 进度 → 时间，其余按钮靠右（对齐、旋转、选视频、开关）。
       host.append(pauseBtn, range, label, alignBtn, rotateBtn, pickBtn, toggleBtn);
-      corner.append(host);
+      // 系统按钮都在这个角槽里，且都靠右。壁纸工具栏要排在它们左边，
+      // 所以插到角槽最前；order:-1 再兜一层，防止 DSH 用 flex/grid 顺序
+      // 或重排子节点时把它推回右侧。
+      host.style.order = "-1";
+      corner.prepend(host);
       renderButtons();
       // input=按住拖动，change=松手提交：拖动期间暂停同步，松手才 seek，
       // 否则 timeupdate 会和拇指打架。
