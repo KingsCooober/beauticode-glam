@@ -1,5 +1,20 @@
 # 更新日志
 
+## 1.4.3 — 2026-12-07
+
+### 修复
+
+- **标题栏「选择背景视频」点击后报「请求失败（403）」**
+  - 原因：桌面版页面协议是 `dsh-app://app`，其 POST 携带 `Origin: dsh-app://app`，
+    而 `isSameOrigin()` 先看 Origin 并直接与 `http://<host>` 比较，必然不相等，
+    于是注入页自己发起的 `/__beauticode/ui/*` 请求被拒（空响应 → 前端只看到
+    「请求失败（403）」）
+  - `browser-injection.mjs`：桌面密钥校验提前到 Origin 判定之前；密钥长度不符时
+    不再抛错，按不通过处理
+  - `client.js`：`uiPost` 带上 `X-Beauticode-Desktop-Key` 并改用 `mode:"same-origin"`，
+    与既有 ack / 事件流的请求方式保持一致
+  - 顺带修好渲染回执（`/__beauticode/ack`）在桌面页面同样被 403 的问题
+
 ## 1.4.2 — 2026-12-07
 
 ### 移除

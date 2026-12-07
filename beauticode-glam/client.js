@@ -2304,8 +2304,14 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     async function uiPost(url, body) {
       const response = await fetch(url, {
         method: "POST",
+        // 相对路径在 dsh-app:// 下仍是同源；带上桌面密钥，因为该协议页面的
+        // Origin（dsh-app://app）与服务端 http://<host> 对不上。
+        mode: "same-origin",
         credentials: "same-origin",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...(globalThis.__beauticodeTransport?.headers?.() ?? {}),
+        },
         body: JSON.stringify(body ?? {}),
       });
       const data = await response.json().catch(() => null);
