@@ -158,7 +158,7 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
     "</div></div>" +
     '<div class="bc-row"><div class="bc-row-text">' +
     '<span class="bc-row-title">壁纸布局</span>' +
-    '<span class="bc-row-desc">铺满裁切 / 完整显示 / 拉伸铺满 / 平铺重复 / 居中原始尺寸</span>' +
+    '<span class="bc-row-desc">铺满裁切 / 完整显示 / 拉伸铺满 / 平铺重复 / 居中原始尺寸；平铺仅对图片壁纸生效，视频会自动按铺满显示</span>' +
     "</div>" +
     '<div class="bc-control">' +
     '<select class="bc-select" data-knob="fit" aria-label="壁纸布局">' +

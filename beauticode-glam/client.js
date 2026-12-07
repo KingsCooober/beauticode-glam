@@ -1614,7 +1614,7 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       document.body.style.setProperty("--bc-overlay-sync", String(Date.now()));
     }
     document.documentElement.dataset.bcGeneration = String(payload.generation);
-    applyWallpaperFit();
+    applyWallpaperFit(payload.media);
     document.documentElement.removeAttribute("data-bc-pending-generation");
     if (payload.media === "clear") {
       document.documentElement.removeAttribute("data-bc-active");
@@ -2010,20 +2010,25 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
 
   // 壁纸布局：fit 写到 html 上供 CSS 选择；tile 因为 <img> 自身不能重复，
   // 需要把当前图同时铺到舞台的 background 上，所以这里顺手同步一次。
-  function applyWallpaperFit() {
+  function applyWallpaperFit(mediaHint) {
     const root = document.documentElement;
     const fit = desiredModes.fit;
     root.dataset.bcFit = fit;
     const stage = document.getElementById("beauticode-bg-stage");
     if (!stage) return;
-    if (fit === "tile") {
-      const img = stage.querySelector('.beauticode-media-slot[data-bc-role="current"] img');
-      if (img?.src) {
-        stage.style.backgroundImage = `url("${img.src}")`;
-        stage.style.backgroundRepeat = "repeat";
-        stage.style.backgroundSize = "auto";
-        stage.style.backgroundPosition = "0 0";
-      }
+    // 平铺靠舞台的 background-repeat 实现，只能用静态位图。视频壁纸的 slot 里
+    // 只有 <video>、没有可平铺的图，若照旧打 data-bc-fit-tile 会把 video 隐藏
+    // （CSS: visibility:hidden），结果整块空白。所以对视频退回 cover 显示。
+    const media = String(mediaHint || root.dataset.bcMedia || "image");
+    const isVideo = media.startsWith("video");
+    const poster = stage.querySelector(
+      '.beauticode-media-slot[data-bc-role="current"] img',
+    );
+    if (fit === "tile" && !isVideo && poster?.src) {
+      stage.style.backgroundImage = `url("${poster.src}")`;
+      stage.style.backgroundRepeat = "repeat";
+      stage.style.backgroundSize = "auto";
+      stage.style.backgroundPosition = "0 0";
       root.dataset.bcFitTile = "true";
     } else {
       stage.style.backgroundImage = "";
