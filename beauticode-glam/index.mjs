@@ -11,6 +11,7 @@ import { createBrowserInjection } from "./browser-injection.mjs";
 import { seedWallpapers } from "./wallpapers.mjs";
 import {
   DEFAULT_DISPLAY_MODES,
+  DISPLAY_FIT_MODES,
   readDisplayModes,
   writeDisplayModes,
 } from "./vendor/core/display-modes.js";
@@ -155,7 +156,7 @@ function normalizeVolume(value) {
   return Math.min(100, Math.max(0, Math.round(Number(value))));
 }
 
-const MODE_KEYS = ["fish", "muted", "tone", "volume", "foregroundOnly"];
+const MODE_KEYS = ["fish", "muted", "tone", "volume", "foregroundOnly", "fit"];
 
 function publicStatus(current, modes, clients, clientStates) {
   const states = [...clientStates.values()];
@@ -550,7 +551,8 @@ export function apply(ctx, config = {}) {
             ("muted" in body && typeof body.muted !== "boolean") ||
             ("tone" in body && !validTone(body.tone)) ||
             ("volume" in body && !validVolume(body.volume)) ||
-            ("foregroundOnly" in body && typeof body.foregroundOnly !== "boolean")
+            ("foregroundOnly" in body && typeof body.foregroundOnly !== "boolean") ||
+            ("fit" in body && !DISPLAY_FIT_MODES.includes(body.fit))
           ) {
             sendJson(res, 400, { ok: false, error: "显示模式载荷无效。" });
             return;
@@ -562,6 +564,7 @@ export function apply(ctx, config = {}) {
           if (typeof body.foregroundOnly === "boolean") {
             modes.foregroundOnly = body.foregroundOnly;
           }
+          if (DISPLAY_FIT_MODES.includes(body.fit)) modes.fit = body.fit;
           // Single-knob edits have to stay coherent, so the two audio controls
           // can never describe different things: 0% is silence (mute), an
           // audible level implies sound (unmute), and un-muting a 0% level would

@@ -41,6 +41,7 @@
 #beauticode-console-page .bc-blur-slider,#beauticode-console-page .bc-volume-slider,#beauticode-console-page .bc-alpha-slider{-webkit-appearance:none;appearance:none;width:120px;height:4px;margin:0;padding:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer}
 #beauticode-console-page .bc-blur-slider::-webkit-slider-runnable-track,#beauticode-console-page .bc-volume-slider::-webkit-slider-runnable-track,#beauticode-console-page .bc-alpha-slider::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--dsw-alias-border-l3)}
 #beauticode-console-page .bc-blur-slider::-webkit-slider-thumb,#beauticode-console-page .bc-volume-slider::-webkit-slider-thumb,#beauticode-console-page .bc-alpha-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border:.5px solid var(--dsw-alias-border-l4);border-radius:50%;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-shadow-lv1);cursor:pointer}
+#beauticode-console-page .bc-select{height:30px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer}
 #beauticode-console-page .bc-blur-value,#beauticode-console-page .bc-volume-value,#beauticode-console-page .bc-alpha-value{min-width:2.6em;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;text-align:right}
 #beauticode-console-page .bc-blur-reset,#beauticode-console-page .bc-volume-reset,#beauticode-console-page .bc-alpha-reset{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:8px;background:0 0;color:var(--dsw-alias-label-tertiary)}
 #beauticode-console-page .bc-blur-reset:hover,#beauticode-console-page .bc-volume-reset:hover,#beauticode-console-page .bc-alpha-reset:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
@@ -154,6 +155,19 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
     '<path d="M13.9 1.7 13.2 5.2l-3.5-.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
     "</svg>" +
     "</button>" +
+    "</div></div>" +
+    '<div class="bc-row"><div class="bc-row-text">' +
+    '<span class="bc-row-title">壁纸布局</span>' +
+    '<span class="bc-row-desc">铺满裁切 / 完整显示 / 拉伸铺满 / 平铺重复 / 居中原始尺寸</span>' +
+    "</div>" +
+    '<div class="bc-control">' +
+    '<select class="bc-select" data-knob="fit" aria-label="壁纸布局">' +
+    '<option value="cover">铺满裁切</option>' +
+    '<option value="contain">完整显示</option>' +
+    '<option value="fill">拉伸铺满</option>' +
+    '<option value="tile">平铺重复</option>' +
+    '<option value="center">居中原始</option>' +
+    "</select>" +
     "</div></div>" +
     '<div class="bc-row"><div class="bc-row-text">' +
     '<span class="bc-row-title">会话区不透明度</span>' +
@@ -364,6 +378,8 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
   const AUTO_VOLUME_PERCENT = 100;
   let busy = false;
   let muted = true;
+  // 壁纸布局（cover/contain/fill/tile/center），由宿主 modes 持久化
+  let fit = "cover";
   // 0-100 percentage mirrored from the host. It is a level, not the mute
   // state: the host derives mute from a 0% level and restores the level when
   // unmuting, so the slider and the sound pill can never disagree.
@@ -631,6 +647,17 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
       currentThemeId = "";
     }
     muted = data.muted !== false;
+    // 优先取 status；status 没带 fit 时退回主页面上的 data-bc-fit（client.js 写入），
+    // 两者同源，重启后由宿主广播的 modes 保证一致。
+    if (["cover", "contain", "fill", "tile", "center"].includes(data.fit)) {
+      fit = data.fit;
+    } else if (
+      ["cover", "contain", "fill", "tile", "center"].includes(
+        document.documentElement.dataset.bcFit,
+      )
+    ) {
+      fit = document.documentElement.dataset.bcFit;
+    }
     if (data.volume != null && Number.isFinite(Number(data.volume))) {
       volume = clampVolume(Number(data.volume));
     }
@@ -638,6 +665,7 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
     renderSound();
     renderVolume();
     renderForeground();
+    renderFit();
     const themes = Array.isArray(data.themes) ? data.themes : [];
     if (themes.length === 0) {
       themesBox.hidden = true;
@@ -1026,6 +1054,24 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
   bindAlpha(chatAlphaSlider, "chat");
   bindAlpha(panelAlphaSlider, "panel");
   bindAlpha(composerAlphaSlider, "composer");
+  // 壁纸布局：改一次发一次 mode，宿主持久化后广播，client.js 侧 applyWallpaperFit() 落地。
+  const fitSelect = page.querySelector('.bc-select[data-knob="fit"]');
+  fitSelect?.addEventListener("change", (event) => {
+    event.stopPropagation();
+    void (async () => {
+      try {
+        const result = await request("/__beauticode/ui/mode", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ fit: fitSelect.value }),
+        });
+        applyModeResult(result);
+        if (result?.message) showMessage(result.message);
+      } catch (error) {
+        showMessage(error instanceof Error ? error.message : String(error));
+      }
+    })();
+  });
   // Each knob restores its own shipped default: 20% for the two region
   // alphas, an opaque plate for the two overrides.
   function bindAlphaReset(button, patch) {
@@ -1099,9 +1145,17 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
       volume = clampVolume(Number(result.volume));
     }
     if (typeof result.foregroundOnly === "boolean") foregroundOnly = result.foregroundOnly;
+    if (["cover", "contain", "fill", "tile", "center"].includes(result.fit)) fit = result.fit;
     renderSound();
     renderVolume();
     renderForeground();
+    renderFit();
+  }
+
+  // 壁纸布局下拉：值跟着宿主的 modes 走，切换后立刻回填，避免界面与实际不一致。
+  function renderFit() {
+    const select = page.querySelector('.bc-select[data-knob="fit"]');
+    if (select && select.value !== fit) select.value = fit;
   }
 
   async function pushVolume(level) {

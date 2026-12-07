@@ -150,6 +150,17 @@ export class DshHostApplier {
             ...(result.error ? { error: result.error } : {}),
         };
     }
+    /** 壁纸布局：cover / contain / fill / tile / center，由宿主 modes 持久化。 */
+    async setFit(fit) {
+        const want = ["cover", "contain", "fill", "tile", "center"].includes(fit) ? fit : "cover";
+        const result = await this.#setMode({ fit: want });
+        return {
+            ok: result.ok,
+            fit: result.modes && result.modes.fit ? result.modes.fit : want,
+            sessions: result.sessions,
+            ...(result.error ? { error: result.error } : {}),
+        };
+    }
     async getPlaybackPosition() {
         const status = await this.status();
         const playback = status.playback;

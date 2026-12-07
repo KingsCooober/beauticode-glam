@@ -17,6 +17,8 @@
     volume: 100,
     // 前台播放：打开后背景视频只在窗口可见且获得焦点时播放。
     foregroundOnly: false,
+    // 壁纸布局：cover 铺满裁切 / contain 完整显示 / fill 拉伸 / tile 平铺 / center 居中
+    fit: "cover",
   };
   // 标题栏按钮的两个本地开关（只影响当前页面，不写宿主配置）：
   //   userPaused  —— 「暂停」：视频停在当前帧，壁纸仍在（图片/封面可见）。
@@ -340,6 +342,16 @@ html[data-bc-fish="true"] #beauticode-bg-stage::after{background:transparent!imp
 #beauticode-bg-stage[data-bc-transitioning="true"] .beauticode-media-slot[data-bc-role="current"]{opacity:0}
 #beauticode-bg-stage[data-bc-transitioning="true"] .beauticode-media-slot[data-bc-role="candidate"]{opacity:1}
 #beauticode-bg-stage .beauticode-media-slot img,#beauticode-bg-stage .beauticode-media-slot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;transition:opacity 120ms ease}
+/* 壁纸布局：fit 由设置面板写入 html[data-bc-fit]，默认 cover 保持原行为 */
+html[data-bc-fit="contain"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-fit="contain"] #beauticode-bg-stage .beauticode-media-slot video{object-fit:contain}
+html[data-bc-fit="fill"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-fit="fill"] #beauticode-bg-stage .beauticode-media-slot video{object-fit:fill}
+html[data-bc-fit="center"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-fit="center"] #beauticode-bg-stage .beauticode-media-slot video{object-fit:none;object-position:center}
+/* tile：<img> 不能重复，隐藏它，由舞台的 background-repeat 负责平铺 */
+html[data-bc-fit-tile="true"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-fit-tile="true"] #beauticode-bg-stage .beauticode-media-slot video{visibility:hidden}
 #beauticode-bg-stage .beauticode-media-slot img{z-index:2;opacity:1}
 /* Keep cold candidate video paintable. Chromium may defer decoding media that
    is nearly transparent, which deadlocks the first-frame gate. The poster
@@ -787,6 +799,7 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
         video instanceof HTMLVideoElement ? video.volume * 100 : desiredModes.volume,
       ),
       foregroundOnly: desiredModes.foregroundOnly === true,
+      fit: desiredModes.fit,
       tone: document.documentElement.dataset.bcTone || "dark",
       resolvedTone: effectiveTone,
       themeSynced: isDshThemeSynced(effectiveTone),
@@ -1601,6 +1614,7 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       document.body.style.setProperty("--bc-overlay-sync", String(Date.now()));
     }
     document.documentElement.dataset.bcGeneration = String(payload.generation);
+    applyWallpaperFit();
     document.documentElement.removeAttribute("data-bc-pending-generation");
     if (payload.media === "clear") {
       document.documentElement.removeAttribute("data-bc-active");
@@ -1994,6 +2008,32 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       .catch(() => {});
   }
 
+  // 壁纸布局：fit 写到 html 上供 CSS 选择；tile 因为 <img> 自身不能重复，
+  // 需要把当前图同时铺到舞台的 background 上，所以这里顺手同步一次。
+  function applyWallpaperFit() {
+    const root = document.documentElement;
+    const fit = desiredModes.fit;
+    root.dataset.bcFit = fit;
+    const stage = document.getElementById("beauticode-bg-stage");
+    if (!stage) return;
+    if (fit === "tile") {
+      const img = stage.querySelector('.beauticode-media-slot[data-bc-role="current"] img');
+      if (img?.src) {
+        stage.style.backgroundImage = `url("${img.src}")`;
+        stage.style.backgroundRepeat = "repeat";
+        stage.style.backgroundSize = "auto";
+        stage.style.backgroundPosition = "0 0";
+      }
+      root.dataset.bcFitTile = "true";
+    } else {
+      stage.style.backgroundImage = "";
+      stage.style.backgroundRepeat = "";
+      stage.style.backgroundSize = "";
+      stage.style.backgroundPosition = "";
+      root.removeAttribute("data-bc-fit-tile");
+    }
+  }
+
   async function applyModes(payload) {
     if (typeof payload.fish === "boolean") desiredModes.fish = payload.fish;
     if (typeof payload.muted === "boolean") desiredModes.muted = payload.muted;
@@ -2004,6 +2044,10 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       desiredModes.foregroundOnly = payload.foregroundOnly;
     }
     if (["dark", "light", "auto"].includes(payload.tone)) desiredModes.tone = payload.tone;
+    if (["cover", "contain", "fill", "tile", "center"].includes(payload.fit)) {
+      desiredModes.fit = payload.fit;
+    }
+    applyWallpaperFit();
     document.documentElement.dataset.bcTone = desiredModes.tone;
     syncDshTheme();
     if (desiredModes.fish && document.documentElement.dataset.bcActive === "true") {

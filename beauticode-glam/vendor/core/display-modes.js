@@ -17,7 +17,18 @@ export const DEFAULT_DISPLAY_MODES = Object.freeze({
     tone: "auto",
     volume: 100,
     foregroundOnly: false,
+    fit: "cover",
 });
+
+/**
+ * 壁纸布局（object-fit 语义）：
+ *   cover   铺满裁切（默认，不变形、可能裁边）
+ *   contain 完整显示（不裁切，两侧/上下留底色）
+ *   fill    拉伸铺满（不裁切但可能变形）
+ *   tile    平铺重复（原尺寸重复，图案类壁纸）
+ *   center  居中原始尺寸
+ */
+export const DISPLAY_FIT_MODES = Object.freeze(["cover", "contain", "fill", "tile", "center"]);
 
 /**
  * The keys that survive a restart. `fish` is deliberately excluded: 摸鱼 mode
@@ -31,6 +42,7 @@ export const PERSISTED_DISPLAY_MODES = Object.freeze([
     "tone",
     "volume",
     "foregroundOnly",
+    "fit",
 ]);
 
 function clampVolume(value) {
@@ -49,6 +61,7 @@ export function normalizeDisplayModes(value) {
             : DEFAULT_DISPLAY_MODES.tone,
         volume: clampVolume(input.volume),
         foregroundOnly: input.foregroundOnly === true,
+        fit: DISPLAY_FIT_MODES.includes(input.fit) ? input.fit : DEFAULT_DISPLAY_MODES.fit,
     };
 }
 

@@ -86,6 +86,7 @@ export class DshSession {
         this.videoMuted = storedModes.muted;
         this.videoVolume = storedModes.volume;
         this.foregroundOnly = storedModes.foregroundOnly;
+        this.fit = storedModes.fit ?? "cover";
         this.backgroundTone = storedModes.tone;
         this.releaseLock = await acquireDshInjectorLock(this.dataRoot);
         try {
@@ -530,6 +531,26 @@ export class DshSession {
             return {
                 ok: false,
                 foregroundOnly: this.foregroundOnly,
+                sessions: 0,
+                error: error instanceof Error ? error.message : String(error),
+            };
+        }
+    }
+    /** 壁纸布局（cover/contain/fill/tile/center）：交给 bridge 写入宿主 modes。 */
+    async setFit(fit) {
+        if (!this.releaseLock || this.closed || !this.host) {
+            return { ok: false, fit: this.fit ?? "cover", sessions: 0, error: "Session is not started" };
+        }
+        this.fit = ["cover", "contain", "fill", "tile", "center"].includes(fit) ? fit : "cover";
+        try {
+            const result = await this.host.setFit(this.fit);
+            if (result.ok && result.fit) this.fit = result.fit;
+            return result;
+        }
+        catch (error) {
+            return {
+                ok: false,
+                fit: this.fit,
                 sessions: 0,
                 error: error instanceof Error ? error.message : String(error),
             };

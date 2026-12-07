@@ -497,6 +497,37 @@ export function createBeauticodeActions(dataRootOrOptions) {
       };
     },
 
+    async setFit(fit, signal) {
+      if (!["cover", "contain", "fill", "tile", "center"].includes(fit)) {
+        fail("fit 必须是 cover/contain/fill/tile/center 之一。");
+      }
+      const resolved = await backend();
+      const result =
+        resolved.kind === "tray"
+          ? await request({
+              method: "POST",
+              path: "/mode",
+              body: { fit },
+              signal,
+              timeoutMs: QUICK_TIMEOUT_MS,
+            })
+          : await resolved.session.setFit(fit);
+      if (result.ok === false) fail(result.error || "无法切换壁纸布局。");
+      const label = {
+        cover: "铺满裁切",
+        contain: "完整显示",
+        fill: "拉伸铺满",
+        tile: "平铺重复",
+        center: "居中原始",
+      }[fit];
+      return {
+        ok: true,
+        fit: result.fit ?? fit,
+        message: `壁纸布局已切换为「${label}」。`,
+        sessions: result.sessions ?? 0,
+      };
+    },
+
     async setMuted(muted, signal) {
       const resolved = await backend();
       const want = Boolean(muted);
