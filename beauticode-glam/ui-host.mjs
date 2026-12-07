@@ -268,7 +268,171 @@ export function createWindowsMediaPicker({
   };
 }
 
-const pickWindowsMedia = createWindowsMediaPicker();
+
+/**
+ * macOS 原生文件选择器。
+ *
+ * 用 osascript 的 JXA（`-l JavaScript`）跑 NSOpenPanel：Bash 的 `choose file`
+ * 也够用，但它在辅助进程里没有菜单，面板里的「前往文件夹/搜索/标签」输入框
+ * 无法粘贴（与 DSH 自己的目录选择器同一坑），所以这里和 DSH 保持一致用
+ * NSOpenPanel，并按需安装编辑菜单。
+ *
+ * 结果约定与 Windows 实现一致：OK 打印绝对路径（一行），取消打印空行。
+ */
+const MAC_PANEL_SCRIPT = String.raw`
+ObjC.import('AppKit');
+ObjC.import('Foundation');
+
+function run(argv) {
+  var title = argv[0] || '选择 beautiCode 背景文件';
+  var kind = argv[1] || 'media';
+
+  var extensions;
+  if (kind === 'video') extensions = ['mp4', 'mov'];
+  else if (kind === 'image') extensions = ['jpg', 'jpeg', 'png', 'webp', 'avif'];
+  else extensions = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'mp4', 'mov'];
+
+  var app = $.NSApplication.sharedApplication;
+  app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+
+  // 让面板里的文本输入框支持 ⌘C/⌘V/⌘A/⌘X：辅助进程默认没有主菜单。
+  try {
+    var mainMenu = $.NSMenu.alloc.init;
+    var editItem = $.NSMenuItem.alloc.init;
+    editItem.setSubmenu($.NSMenu.alloc.init);
+    mainMenu.addItem(editItem);
+    app.setMainMenu(mainMenu);
+    var edit = editItem.submenu;
+    var items = [
+      ['Undo', 'undo:', 'z'],
+      ['Redo', 'redo:', 'Z'],
+      ['Cut', 'cut:', 'x'],
+      ['Copy', 'copy:', 'c'],
+      ['Paste', 'paste:', 'v'],
+      ['Select All', 'selectAll:', 'a'],
+    ];
+    for (var i = 0; i < items.length; i += 1) {
+      var it = $.NSMenuItem.alloc.init;
+      it.initWithTitleActionKeyEquivalent(items[i][0], items[i][1], items[i][2]);
+      edit.addItem(it);
+    }
+  } catch (e) {
+    // 菜单装不上不影响选择文件本身。
+  }
+
+  var panel = $.NSOpenPanel.openPanel;
+  panel.setTitle(title);
+  panel.setCanChooseFiles(true);
+  panel.setCanChooseDirectories(false);
+  panel.setAllowsMultipleSelection(false);
+  panel.setResolvesAliases(true);
+  panel.setAllowedFileTypes($(extensions));
+
+  var result = panel.runModal;
+  if (result !== $.NSModalResponseOK) {
+    return '';
+  }
+  var url = panel.URLs.objectAtIndex(0);
+  return ObjC.unwrap(url.path) || '';
+}
+`;
+
+export function createMacMediaPicker({
+  platform = process.platform,
+  spawnProcess = spawn,
+  parentProcess = process,
+  timeoutMs = PICKER_TIMEOUT_MS,
+} = {}) {
+  return function pickMacMedia(kind, { signal } = {}) {
+    if (platform !== "darwin") {
+      throw pickerUnavailable("当前系统不支持 macOS 原生文件选择器。");
+    }
+    return new Promise((resolve, reject) => {
+      const child = spawnProcess(
+        "osascript",
+        ["-l", "JavaScript", "-e", MAC_PANEL_SCRIPT, "选择 beautiCode 背景文件", kind],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let stdout = "";
+      let stderr = "";
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        parentProcess.removeListener("exit", onParentExit);
+      };
+      const settle = (callback, value, { terminate = false } = {}) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (terminate && !child.killed) child.kill("SIGKILL");
+        callback(value);
+      };
+      const onAbort = () => {
+        const error = new Error("文件选择请求已取消。");
+        error.code = PICKER_REQUEST_ABORTED;
+        settle(reject, error, { terminate: true });
+      };
+      const timer = setTimeout(() => {
+        settle(reject, new Error("文件选择器超时。"), { terminate: true });
+      }, timeoutMs);
+      const onParentExit = () => {
+        if (!child.killed) child.kill("SIGKILL");
+      };
+      parentProcess.once("exit", onParentExit);
+      if (signal?.aborted) onAbort();
+      else signal?.addEventListener("abort", onAbort, { once: true });
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      child.stdout.on("data", (chunk) => { stdout += chunk; });
+      child.stderr.on("data", (chunk) => { stderr += chunk; });
+      child.once("error", (error) => {
+        settle(
+          reject,
+          error?.code === "ENOENT"
+            ? pickerUnavailable("找不到 osascript，无法打开原生文件选择器。")
+            : error,
+        );
+      });
+      child.once("close", (code) => {
+        if (settled) return;
+        if (code !== 0) {
+          const message = stderr.trim() || `文件选择器退出异常（${code}）。`;
+          settle(reject, new Error(message));
+          return;
+        }
+        const selected = stdout.trim();
+        if (!selected) {
+          settle(resolve, { ok: true, cancelled: true });
+          return;
+        }
+        const name = path.basename(selected);
+        const parsed = parseImportFilename(name);
+        if (!parsed.ok || (kind !== "media" && parsed.kind !== kind)) {
+          settle(reject, new Error(parsed.ok ? "选择的文件类型不匹配。" : parsed.error));
+          return;
+        }
+        settle(resolve, { ok: true, kind: parsed.kind, path: path.resolve(selected), name });
+      });
+    });
+  };
+}
+
+const pickMacMedia = createMacMediaPicker();
+
+/** 按平台分派：Windows 走 PowerShell，macOS 走 osascript，其余给出明确提示。 */
+export function createNativeMediaPicker(options = {}) {
+  const win = createWindowsMediaPicker(options);
+  const mac = createMacMediaPicker(options);
+  const platform = options.platform ?? process.platform;
+  return function pickNativeMedia(kind, ctx = {}) {
+    if (platform === "darwin") return mac(kind, ctx);
+    if (platform === "win32") return win(kind, ctx);
+    throw pickerUnavailable(`当前系统（${platform}）暂不支持原生文件选择器。`);
+  };
+}
+
+const pickNativeMedia = createNativeMediaPicker();
 
 function limitBytes(maxBytes) {
   let size = 0;
@@ -332,7 +496,7 @@ export function createBeauticodeUi({
     },
   };
   const actions = createBeauticodeActions(options);
-  const nativePicker = injectedPicker ?? pickWindowsMedia;
+  const nativePicker = injectedPicker ?? pickNativeMedia;
   const allowManagedUpload =
     typeof injectedAllowManagedUpload === "boolean"
       ? injectedAllowManagedUpload
