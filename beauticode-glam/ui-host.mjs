@@ -270,6 +270,184 @@ export function createWindowsMediaPicker({
 
 const pickWindowsMedia = createWindowsMediaPicker();
 
+/**
+ * 目录选择器（原生 FolderBrowserDialog）。用途：让用户把「视频壁纸」指向一个
+ * 本地目录，直接从目录里挑视频播放，而不是每次导入文件。应用时仍走
+ * source:"local" 的零拷贝路径，不会把视频复制进插件目录。
+ */
+export function buildWindowsFolderPickerScript({
+  parentPid = process.pid,
+  timeoutMs = PICKER_TIMEOUT_MS,
+  initialDir = "",
+} = {}) {
+  const safeParentPid =
+    Number.isSafeInteger(parentPid) && parentPid > 0 ? parentPid : process.pid;
+  const safeTimeoutMs =
+    Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? Math.ceil(timeoutMs)
+      : PICKER_TIMEOUT_MS;
+  // 单引号是 PowerShell 字符串的转义单位，路径里出现时翻倍即可。
+  const initial = String(initialDir || "").replace(/'/g, "''");
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    "$OutputEncoding = New-Object System.Text.UTF8Encoding($false)",
+    "[Console]::OutputEncoding = $OutputEncoding",
+    "Add-Type -AssemblyName System.Windows.Forms",
+    "Add-Type -AssemblyName System.Drawing",
+    "[System.Windows.Forms.Application]::EnableVisualStyles()",
+    "$owner = New-Object System.Windows.Forms.Form",
+    "$owner.Text = 'beautiCode 目录选择器'",
+    "$owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedToolWindow",
+    "$owner.ShowInTaskbar = $false",
+    "$owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen",
+    "$owner.Size = [System.Drawing.Size]::new(1, 1)",
+    "$owner.Opacity = 0.01",
+    "$owner.TopMost = $true",
+    "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog",
+    "$dialog.Description = '选择存放壁纸视频的本地目录'",
+    "$dialog.ShowNewFolderButton = $false",
+    `$initial = '${initial}'`,
+    "if ($initial -and (Test-Path -LiteralPath $initial -PathType Container)) { $dialog.SelectedPath = $initial }",
+    `$dshPid = ${safeParentPid}`,
+    `$deadlineUtc = [DateTime]::UtcNow.AddMilliseconds(${safeTimeoutMs})`,
+    "$watchdog = New-Object System.Windows.Forms.Timer",
+    "$watchdog.Interval = 500",
+    "$watchdog.Add_Tick({ if ([DateTime]::UtcNow -ge $deadlineUtc -or -not (Get-Process -Id $dshPid -ErrorAction SilentlyContinue)) { $watchdog.Stop(); [Environment]::Exit(0) } })",
+    "try { [void]$owner.Show(); [void]$owner.Hide(); [void]$owner.Show(); [void]$owner.Activate(); [void]$owner.BringToFront(); [System.Windows.Forms.Application]::DoEvents(); if (-not $owner.IsHandleCreated) { throw 'Picker owner window was not created.' }; $watchdog.Start(); $result = $dialog.ShowDialog($owner); if ($result -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::WriteLine($dialog.SelectedPath) } } finally { $watchdog.Stop(); $watchdog.Dispose(); $dialog.Dispose(); $owner.Close(); $owner.Dispose() }",
+  ].join("; ");
+}
+
+export function createWindowsFolderPicker({
+  platform = process.platform,
+  spawnProcess = spawn,
+  parentProcess = process,
+  parentPid = process.pid,
+  timeoutMs = PICKER_TIMEOUT_MS,
+} = {}) {
+  return function pickWindowsFolder({ signal, initialDir } = {}) {
+    if (platform !== "win32") {
+      throw pickerUnavailable("当前系统不支持 Windows 原生目录选择器。");
+    }
+    const script = buildWindowsFolderPickerScript({ parentPid, timeoutMs, initialDir });
+    const encodedScript = Buffer.from(script, "utf16le").toString("base64");
+    return new Promise((resolve, reject) => {
+      const child = spawnProcess(
+        "powershell.exe",
+        [
+          "-NoLogo",
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-STA",
+          "-EncodedCommand",
+          encodedScript,
+        ],
+        { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let stdout = "";
+      let stderr = "";
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        parentProcess.removeListener("exit", onParentExit);
+      };
+      const settle = (callback, value, { terminate = false } = {}) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (terminate && !child.killed) child.kill("SIGKILL");
+        callback(value);
+      };
+      const onAbort = () => {
+        const error = new Error("目录选择请求已取消。");
+        error.code = PICKER_REQUEST_ABORTED;
+        settle(reject, error, { terminate: true });
+      };
+      const timer = setTimeout(() => {
+        settle(reject, new Error("目录选择器超时。"), { terminate: true });
+      }, timeoutMs);
+      const onParentExit = () => {
+        if (!child.killed) child.kill("SIGKILL");
+      };
+      parentProcess.once("exit", onParentExit);
+      if (signal?.aborted) onAbort();
+      else signal?.addEventListener("abort", onAbort, { once: true });
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk;
+      });
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk;
+      });
+      child.once("error", (error) => {
+        settle(
+          reject,
+          error?.code === "ENOENT"
+            ? pickerUnavailable("找不到 Windows PowerShell，无法打开目录选择器。")
+            : error,
+        );
+      });
+      child.once("close", (code) => {
+        if (settled) return;
+        if (code !== 0) {
+          const message = stderr.trim() || `目录选择器退出异常（${code}）。`;
+          settle(
+            reject,
+            isPickerDependencyError(message) ? pickerUnavailable(message) : new Error(message),
+          );
+          return;
+        }
+        const selected = stdout.trim();
+        if (!selected) {
+          settle(resolve, { ok: true, cancelled: true });
+          return;
+        }
+        settle(resolve, { ok: true, dir: path.resolve(selected) });
+      });
+    });
+  };
+}
+
+const pickWindowsFolder = createWindowsFolderPicker();
+
+/** 目录扫描：只认插件能播的容器（.mp4 / .mov），不递归子目录。 */
+const MAX_DIR_VIDEOS = 500;
+export async function listVideosInDir(dir) {
+  const videos = [];
+  let entries;
+  try {
+    entries = await fsp.readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    throw new Error(
+      error?.code === "ENOENT"
+        ? "目录不存在或已被移动。"
+        : `无法读取目录：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const ext = path.extname(entry.name).toLowerCase();
+    if (!VIDEO_EXTENSIONS.has(ext)) continue;
+    const full = path.join(dir, entry.name);
+    let size = null;
+    try {
+      size = (await fsp.stat(full)).size;
+    } catch {
+      continue;
+    }
+    videos.push({
+      name: entry.name,
+      path: full,
+      size,
+      playable: Number.isFinite(size) && size > 0 && size <= MAX_VIDEO_BYTES,
+    });
+  }
+  videos.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+  return videos.slice(0, MAX_DIR_VIDEOS);
+}
+
 function limitBytes(maxBytes) {
   let size = 0;
   return new Transform({
@@ -320,6 +498,7 @@ export function createBeauticodeUi({
   isSameOrigin,
   readJson,
   pickMedia: injectedPicker,
+  pickFolder: injectedFolderPicker,
   allowManagedUpload: injectedAllowManagedUpload,
   now: injectedNow,
   selectionTtlMs = SELECTION_TTL_MS,
@@ -333,6 +512,7 @@ export function createBeauticodeUi({
   };
   const actions = createBeauticodeActions(options);
   const nativePicker = injectedPicker ?? pickWindowsMedia;
+  const nativeFolderPicker = injectedFolderPicker ?? pickWindowsFolder;
   const allowManagedUpload =
     typeof injectedAllowManagedUpload === "boolean"
       ? injectedAllowManagedUpload
@@ -599,6 +779,132 @@ export function createBeauticodeUi({
         if (activePickerAbort === pickerAbort) activePickerAbort = null;
         if (activePickerResponse === res) activePickerResponse = null;
         pickerBusy = false;
+      }
+    },
+
+    /** 原生目录选择器：返回目录和其中可播的视频列表。 */
+    async pickVideoDir(req, res) {
+      if (req.method !== "POST") {
+        res.writeHead(405).end();
+        return;
+      }
+      if (!isSameOrigin(req)) {
+        res.writeHead(403).end();
+        return;
+      }
+      if (pickerBusy) {
+        sendJson(res, 409, { ok: false, error: "选择器已经打开。" });
+        return;
+      }
+      if (disposed) {
+        sendJson(res, 503, { ok: false, error: "beautiCode UI 已停止。" });
+        return;
+      }
+      const body = await readJson(req).catch(() => ({}));
+      pickerBusy = true;
+      const pickerAbort = new AbortController();
+      activePickerAbort = pickerAbort;
+      activePickerResponse = res;
+      const onResponseClose = () => {
+        if (!res.writableEnded) pickerAbort.abort();
+      };
+      res.once("close", onResponseClose);
+      try {
+        const picked = await nativeFolderPicker({
+          signal: pickerAbort.signal,
+          initialDir: typeof body?.dir === "string" ? body.dir : "",
+        });
+        if (pickerAbort.signal.aborted) return;
+        if (picked?.cancelled) {
+          sendJson(res, 200, { ok: true, cancelled: true });
+          return;
+        }
+        const videos = await listVideosInDir(picked.dir);
+        sendJson(res, 200, { ok: true, cancelled: false, dir: picked.dir, videos });
+      } catch (error) {
+        if (pickerAbort.signal.aborted || error?.code === PICKER_REQUEST_ABORTED) return;
+        const unavailable = error?.code === NATIVE_PICKER_UNAVAILABLE;
+        sendJson(res, unavailable ? 501 : 422, {
+          ok: false,
+          ...(unavailable ? { code: NATIVE_PICKER_UNAVAILABLE } : {}),
+          error: error instanceof Error ? error.message : String(error),
+        });
+      } finally {
+        res.off("close", onResponseClose);
+        if (activePickerAbort === pickerAbort) activePickerAbort = null;
+        if (activePickerResponse === res) activePickerResponse = null;
+        pickerBusy = false;
+      }
+    },
+
+    /** 刷新已记住的目录：只扫描，不弹窗。 */
+    async listDirVideos(req, res) {
+      if (req.method !== "POST") {
+        res.writeHead(405).end();
+        return;
+      }
+      if (!isSameOrigin(req)) {
+        res.writeHead(403).end();
+        return;
+      }
+      const body = await readJson(req);
+      const dir = typeof body?.dir === "string" ? body.dir.trim() : "";
+      if (!dir) {
+        sendJson(res, 400, { ok: false, error: "目录不能为空。" });
+        return;
+      }
+      const resolved = path.resolve(dir);
+      if (!path.isAbsolute(resolved)) {
+        sendJson(res, 400, { ok: false, error: "必须是绝对目录路径。" });
+        return;
+      }
+      try {
+        const videos = await listVideosInDir(resolved);
+        sendJson(res, 200, { ok: true, dir: resolved, videos });
+      } catch (error) {
+        sendJson(res, 422, {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+
+    /**
+     * 应用目录里的某个视频：source:"local" 零拷贝直读原文件，
+     * persistTheme:false 不进主题库（避免复制一份到插件目录）。
+     */
+    async applyDirVideo(req, res) {
+      if (req.method !== "POST") {
+        res.writeHead(405).end();
+        return;
+      }
+      if (!isSameOrigin(req)) {
+        res.writeHead(403).end();
+        return;
+      }
+      const body = await readJson(req);
+      const raw = typeof body?.path === "string" ? body.path.trim() : "";
+      if (!raw) {
+        sendJson(res, 400, { ok: false, error: "缺少视频路径。" });
+        return;
+      }
+      const resolved = path.resolve(raw);
+      if (!VIDEO_EXTENSIONS.has(path.extname(resolved).toLowerCase())) {
+        sendJson(res, 400, { ok: false, error: "只支持 .mp4 / .mov 视频。" });
+        return;
+      }
+      try {
+        const result = await actions.applyVideo({
+          path: resolved,
+          persistTheme: false,
+          source: "local",
+        });
+        sendJson(res, 200, { ok: true, ...result, appliedPath: resolved });
+      } catch (error) {
+        sendJson(res, 422, {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     },
 

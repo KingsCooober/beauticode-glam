@@ -47,6 +47,13 @@
 #beauticode-console-page .bc-seg-btn{appearance:none;border:0;border-radius:6px;background:0 0;padding:0 10px;font-size:12px;line-height:24px;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background 120ms ease,color 120ms ease}
 #beauticode-console-page .bc-seg-btn:hover{color:var(--dsw-alias-label-primary)}
 #beauticode-console-page .bc-seg-btn[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-shadow-lv1)}
+/* 通用动作按钮：与下拉同高，用于「选择目录」「播放」这类一次性动作。 */
+#beauticode-console-page .bc-btn{height:30px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:13px;white-space:nowrap;cursor:pointer}
+#beauticode-console-page .bc-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+#beauticode-console-page .bc-btn:disabled{opacity:.5;cursor:default}
+#beauticode-console-page .bc-dir-path{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#beauticode-console-page .bc-select[data-knob="video-file"]{max-width:220px}
+#beauticode-console-page .bc-row[hidden]{display:none}
 #beauticode-console-page .bc-blur-value,#beauticode-console-page .bc-volume-value,#beauticode-console-page .bc-alpha-value{min-width:2.6em;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;text-align:right}
 #beauticode-console-page .bc-blur-reset,#beauticode-console-page .bc-volume-reset,#beauticode-console-page .bc-alpha-reset{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:8px;background:0 0;color:var(--dsw-alias-label-tertiary)}
 #beauticode-console-page .bc-blur-reset:hover,#beauticode-console-page .bc-volume-reset:hover,#beauticode-console-page .bc-alpha-reset:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
@@ -184,6 +191,22 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
     '<button type="button" class="bc-seg-btn" data-align="center" aria-pressed="true">居中</button>' +
     '<button type="button" class="bc-seg-btn" data-align="right" aria-pressed="false">靠右</button>' +
     "</span>" +
+    "</div></div>" +
+    '<div class="bc-row"><div class="bc-row-text">' +
+    '<span class="bc-row-title">本地视频目录</span>' +
+    '<span class="bc-row-desc">选一个目录，直接从里面挑视频播放；原文件直读，不复制、不进主题库</span>' +
+    "</div>" +
+    '<div class="bc-control">' +
+    '<button type="button" class="bc-btn" data-act="pick-video-dir">选择目录</button>' +
+    "</div></div>" +
+    '<div class="bc-row" data-role="video-dir-row" hidden>' +
+    '<div class="bc-row-text">' +
+    '<span class="bc-row-title bc-dir-path" data-role="video-dir-path"></span>' +
+    '<span class="bc-row-desc" data-role="video-dir-hint"></span>' +
+    "</div>" +
+    '<div class="bc-control">' +
+    '<select class="bc-select" data-knob="video-file" aria-label="目录中的视频"></select>' +
+    '<button type="button" class="bc-btn" data-act="apply-video-file">播放</button>' +
     "</div></div>" +
     '<div class="bc-row"><div class="bc-row-text">' +
     '<span class="bc-row-title">会话区不透明度</span>' +
@@ -1119,6 +1142,147 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
         }
       })();
     });
+  }
+  // ---- 本地视频目录：选目录 → 列视频 → 播放（source:local，零拷贝） ----
+  const VIDEO_DIR_STORAGE_KEY = "beauticode-video-dir";
+  const dirRow = page.querySelector('[data-role="video-dir-row"]');
+  const dirPathLabel = page.querySelector('[data-role="video-dir-path"]');
+  const dirHint = page.querySelector('[data-role="video-dir-hint"]');
+  const dirSelect = page.querySelector('.bc-select[data-knob="video-file"]');
+  const pickDirBtn = page.querySelector('[data-act="pick-video-dir"]');
+  const applyVideoBtn = page.querySelector('[data-act="apply-video-file"]');
+  let videoDir = "";
+  let dirVideos = [];
+
+  function renderVideoDir() {
+    if (dirRow) dirRow.hidden = !videoDir;
+    if (dirPathLabel) dirPathLabel.textContent = videoDir || "";
+    if (dirPathLabel) dirPathLabel.title = videoDir || "";
+    if (dirHint) {
+      const playable = dirVideos.filter((v) => v.playable).length;
+      if (!videoDir) dirHint.textContent = "";
+      else if (!dirVideos.length) {
+        dirHint.textContent = "该目录下没有 .mp4 / .mov（不扫描子文件夹）";
+      } else {
+        const blocked = dirVideos.length - playable;
+        dirHint.textContent = `共 ${dirVideos.length} 个视频${
+          blocked > 0 ? `，${blocked} 个超出大小限制` : ""
+        }`;
+      }
+    }
+    if (dirSelect) {
+      dirSelect.replaceChildren();
+      for (const video of dirVideos) {
+        const option = document.createElement("option");
+        option.value = video.path;
+        option.textContent = video.playable ? video.name : `${video.name}（过大）`;
+        option.disabled = !video.playable;
+        dirSelect.append(option);
+      }
+      if (!dirVideos.some((video) => video.playable)) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "（无可用视频）";
+        dirSelect.append(option);
+      }
+    }
+    if (applyVideoBtn) {
+      applyVideoBtn.disabled = !dirVideos.some((video) => video.playable);
+    }
+  }
+
+  function rememberVideoDir(dir) {
+    videoDir = dir;
+    try {
+      if (dir) localStorage.setItem(VIDEO_DIR_STORAGE_KEY, dir);
+      else localStorage.removeItem(VIDEO_DIR_STORAGE_KEY);
+    } catch {
+      /* 隐私模式下 localStorage 不可写，忽略即可 */
+    }
+  }
+
+  async function loadVideoDir(dir, { silent = false } = {}) {
+    if (!dir) return;
+    try {
+      const data = await request("/__beauticode/ui/video-dir/list", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ dir }),
+      });
+      if (data?.ok === false) throw new Error(data.error || "无法读取目录。");
+      rememberVideoDir(data.dir || dir);
+      dirVideos = Array.isArray(data.videos) ? data.videos : [];
+      renderVideoDir();
+    } catch (error) {
+      if (!silent) showMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  pickDirBtn?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void (async () => {
+      pickDirBtn.disabled = true;
+      try {
+        const data = await request("/__beauticode/ui/video-dir", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ dir: videoDir || "" }),
+        });
+        if (data?.ok === false) throw new Error(data.error || "无法打开目录选择器。");
+        if (data.cancelled) return;
+        rememberVideoDir(data.dir || "");
+        dirVideos = Array.isArray(data.videos) ? data.videos : [];
+        renderVideoDir();
+        if (data.dir) {
+          showMessage(
+            dirVideos.length
+              ? `已载入目录，找到 ${dirVideos.length} 个视频`
+              : "目录里没有可播的视频（只支持 .mp4 / .mov）",
+          );
+        }
+      } catch (error) {
+        showMessage(error instanceof Error ? error.message : String(error));
+      } finally {
+        pickDirBtn.disabled = false;
+      }
+    })();
+  });
+
+  applyVideoBtn?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const filePath = dirSelect?.value || "";
+    if (!filePath) {
+      showMessage("目录里没有可播放的视频。");
+      return;
+    }
+    void (async () => {
+      applyVideoBtn.disabled = true;
+      try {
+        const data = await request("/__beauticode/ui/video-dir/apply", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ path: filePath }),
+        });
+        if (data?.ok === false) throw new Error(data.error || "应用失败。");
+        showMessage(data.message || "已应用本地视频。");
+      } catch (error) {
+        showMessage(error instanceof Error ? error.message : String(error));
+      } finally {
+        applyVideoBtn.disabled = false;
+      }
+    })();
+  });
+
+  // 面板打开时恢复上次的目录（只扫描，不弹窗；目录被删则静默忽略）
+  try {
+    const savedDir = localStorage.getItem(VIDEO_DIR_STORAGE_KEY);
+    if (savedDir) {
+      rememberVideoDir(savedDir);
+      renderVideoDir();
+      void loadVideoDir(savedDir, { silent: true });
+    }
+  } catch {
+    /* ignore */
   }
   // Each knob restores its own shipped default: 20% for the two region
   // alphas, an opaque plate for the two overrides.
