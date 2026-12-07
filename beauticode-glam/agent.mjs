@@ -528,6 +528,31 @@ export function createBeauticodeActions(dataRootOrOptions) {
       };
     },
 
+    async setAlign(align, signal) {
+      if (!["left", "center", "right"].includes(align)) {
+        fail("align 必须是 left/center/right 之一。");
+      }
+      const resolved = await backend();
+      const result =
+        resolved.kind === "tray"
+          ? await request({
+              method: "POST",
+              path: "/mode",
+              body: { align },
+              signal,
+              timeoutMs: QUICK_TIMEOUT_MS,
+            })
+          : await resolved.session.setAlign(align);
+      if (result.ok === false) fail(result.error || "无法调整壁纸水平位置。");
+      const label = { left: "靠左", center: "居中", right: "靠右" }[align];
+      return {
+        ok: true,
+        align: result.align ?? align,
+        message: `壁纸水平位置已切换为「${label}」。`,
+        sessions: result.sessions ?? 0,
+      };
+    },
+
     async setMuted(muted, signal) {
       const resolved = await backend();
       const want = Boolean(muted);

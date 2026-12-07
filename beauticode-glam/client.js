@@ -19,6 +19,8 @@
     foregroundOnly: false,
     // 壁纸布局：cover 铺满裁切 / contain 完整显示 / fill 拉伸 / tile 平铺 / center 居中
     fit: "cover",
+    // 水平位置：left 靠左 / center 居中 / right 靠右（竖屏视频在 contain 下最明显）
+    align: "center",
   };
   // 标题栏按钮的两个本地开关（只影响当前页面，不写宿主配置）：
   //   userPaused  —— 「暂停」：视频停在当前帧，壁纸仍在（图片/封面可见）。
@@ -349,6 +351,12 @@ html[data-bc-fit="fill"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-fit="fill"] #beauticode-bg-stage .beauticode-media-slot video{object-fit:fill}
 html[data-bc-fit="center"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-fit="center"] #beauticode-bg-stage .beauticode-media-slot video{object-fit:none;object-position:center}
+/* 水平位置：用 object-position 控制留边时画面的落位，竖屏视频/竖图在 contain、
+   center 下最明显。规则必须排在上面 center 之后——两者特异性相同，靠顺序取胜。 */
+html[data-bc-fit-align="left"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-fit-align="left"] #beauticode-bg-stage .beauticode-media-slot video{object-position:left center}
+html[data-bc-fit-align="right"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-fit-align="right"] #beauticode-bg-stage .beauticode-media-slot video{object-position:right center}
 /* tile：<img> 不能重复，隐藏它，由舞台的 background-repeat 负责平铺 */
 html[data-bc-fit-tile="true"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-fit-tile="true"] #beauticode-bg-stage .beauticode-media-slot video{visibility:hidden}
@@ -800,6 +808,7 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       ),
       foregroundOnly: desiredModes.foregroundOnly === true,
       fit: desiredModes.fit,
+      align: desiredModes.align,
       tone: document.documentElement.dataset.bcTone || "dark",
       resolvedTone: effectiveTone,
       themeSynced: isDshThemeSynced(effectiveTone),
@@ -2014,6 +2023,7 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     const root = document.documentElement;
     const fit = desiredModes.fit;
     root.dataset.bcFit = fit;
+    root.dataset.bcFitAlign = desiredModes.align;
     const stage = document.getElementById("beauticode-bg-stage");
     if (!stage) return;
     // 平铺靠舞台的 background-repeat 实现，只能用静态位图。视频壁纸的 slot 里
@@ -2051,6 +2061,9 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     if (["dark", "light", "auto"].includes(payload.tone)) desiredModes.tone = payload.tone;
     if (["cover", "contain", "fill", "tile", "center"].includes(payload.fit)) {
       desiredModes.fit = payload.fit;
+    }
+    if (["left", "center", "right"].includes(payload.align)) {
+      desiredModes.align = payload.align;
     }
     applyWallpaperFit();
     document.documentElement.dataset.bcTone = desiredModes.tone;

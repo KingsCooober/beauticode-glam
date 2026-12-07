@@ -18,6 +18,7 @@ export const DEFAULT_DISPLAY_MODES = Object.freeze({
     volume: 100,
     foregroundOnly: false,
     fit: "cover",
+    align: "center",
 });
 
 /**
@@ -29,6 +30,15 @@ export const DEFAULT_DISPLAY_MODES = Object.freeze({
  *   center  居中原始尺寸
  */
 export const DISPLAY_FIT_MODES = Object.freeze(["cover", "contain", "fill", "tile", "center"]);
+
+/**
+ * 壁纸水平对齐（object-position 语义），对所有 fit 模式都生效，主要用途是
+ * 让竖屏视频/竖图在 contain、center 这类会留边的模式下靠左或靠右摆放：
+ *   left   靠左
+ *   center 居中（默认）
+ *   right  靠右
+ */
+export const DISPLAY_ALIGN_MODES = Object.freeze(["left", "center", "right"]);
 
 /**
  * The keys that survive a restart. `fish` is deliberately excluded: 摸鱼 mode
@@ -43,6 +53,7 @@ export const PERSISTED_DISPLAY_MODES = Object.freeze([
     "volume",
     "foregroundOnly",
     "fit",
+    "align",
 ]);
 
 function clampVolume(value) {
@@ -62,6 +73,9 @@ export function normalizeDisplayModes(value) {
         volume: clampVolume(input.volume),
         foregroundOnly: input.foregroundOnly === true,
         fit: DISPLAY_FIT_MODES.includes(input.fit) ? input.fit : DEFAULT_DISPLAY_MODES.fit,
+        align: DISPLAY_ALIGN_MODES.includes(input.align)
+            ? input.align
+            : DEFAULT_DISPLAY_MODES.align,
     };
 }
 

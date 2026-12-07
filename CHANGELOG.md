@@ -1,5 +1,18 @@
 # 更新日志
 
+## 1.2.0 — 2026-12-07
+
+### 新增
+
+- **壁纸水平位置**：设置页「界面」新增「水平位置」三选一（靠左 / 居中 / 靠右）
+  - 竖屏视频、竖图在 `contain`（完整显示）、`center`（居中原始）下会左右留边，
+    现在可以把画面贴左或贴右摆放（`object-position`）
+  - `cover`（铺满裁切）下同样生效，用于调整取景重心（例如人物偏左的素材）
+  - 默认居中；与「壁纸布局」一样持久化到 `display-modes.json`
+- 全链路贯通：console → `/ui/mode` → `agent.setAlign` → `bridge.setAlign` →
+  `session.setAlign` → `/__beauticode/mode` → modes 持久化 → SSE 广播 →
+  `client.applyModes` → `html[data-bc-fit-align]`
+
 ## 1.1.1 — 2026-12-07
 
 ### 修复

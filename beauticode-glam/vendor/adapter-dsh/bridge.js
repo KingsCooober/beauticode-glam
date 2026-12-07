@@ -161,6 +161,16 @@ export class DshHostApplier {
             ...(result.error ? { error: result.error } : {}),
         };
     }
+    async setAlign(align) {
+        const want = ["left", "center", "right"].includes(align) ? align : "center";
+        const result = await this.#setMode({ align: want });
+        return {
+            ok: result.ok,
+            align: result.modes && result.modes.align ? result.modes.align : want,
+            sessions: result.sessions,
+            ...(result.error ? { error: result.error } : {}),
+        };
+    }
     async getPlaybackPosition() {
         const status = await this.status();
         const playback = status.playback;

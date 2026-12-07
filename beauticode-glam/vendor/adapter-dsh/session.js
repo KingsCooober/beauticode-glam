@@ -87,6 +87,7 @@ export class DshSession {
         this.videoVolume = storedModes.volume;
         this.foregroundOnly = storedModes.foregroundOnly;
         this.fit = storedModes.fit ?? "cover";
+        this.align = storedModes.align ?? "center";
         this.backgroundTone = storedModes.tone;
         this.releaseLock = await acquireDshInjectorLock(this.dataRoot);
         try {
@@ -551,6 +552,25 @@ export class DshSession {
             return {
                 ok: false,
                 fit: this.fit,
+                sessions: 0,
+                error: error instanceof Error ? error.message : String(error),
+            };
+        }
+    }
+    async setAlign(align) {
+        if (!this.releaseLock || this.closed || !this.host) {
+            return { ok: false, align: this.align ?? "center", sessions: 0, error: "Session is not started" };
+        }
+        this.align = ["left", "center", "right"].includes(align) ? align : "center";
+        try {
+            const result = await this.host.setAlign(this.align);
+            if (result.ok && result.align) this.align = result.align;
+            return result;
+        }
+        catch (error) {
+            return {
+                ok: false,
+                align: this.align,
                 sessions: 0,
                 error: error instanceof Error ? error.message : String(error),
             };

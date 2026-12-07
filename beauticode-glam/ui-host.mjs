@@ -713,9 +713,9 @@ export function createBeauticodeUi({
       // its volume slider posts {volume}, the foreground-play pill posts
       // {foregroundOnly}. Each maps onto the action that owns that knob's
       // coherence rule, so the panel needs no policy of its own.
-      const KNOBS = ["muted", "volume", "foregroundOnly", "fit"];
+      const KNOBS = ["muted", "volume", "foregroundOnly", "fit", "align"];
       if (keys.length !== 1 || !KNOBS.includes(keys[0])) {
-        sendJson(res, 400, { ok: false, error: "只接受 muted、volume 或 foregroundOnly 其中之一。" });
+        sendJson(res, 400, { ok: false, error: "只接受 muted、volume、foregroundOnly、fit 或 align 其中之一。" });
         return;
       }
       const knob = keys[0];
@@ -744,6 +744,10 @@ export function createBeauticodeUi({
         sendJson(res, 400, { ok: false, error: "fit 必须是 cover/contain/fill/tile/center 之一。" });
         return;
       }
+      if (knob === "align" && !["left", "center", "right"].includes(body.align)) {
+        sendJson(res, 400, { ok: false, error: "align 必须是 left/center/right 之一。" });
+        return;
+      }
       try {
         const result =
           knob === "volume"
@@ -752,7 +756,9 @@ export function createBeauticodeUi({
               ? await actions.setForegroundOnly(body.foregroundOnly)
               : knob === "fit"
                 ? await actions.setFit(body.fit)
-                : await actions.setMuted(body.muted);
+                : knob === "align"
+                  ? await actions.setAlign(body.align)
+                  : await actions.setMuted(body.muted);
         sendJson(res, 200, result);
       } catch (error) {
         sendJson(res, 422, {

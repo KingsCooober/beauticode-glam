@@ -42,6 +42,11 @@
 #beauticode-console-page .bc-blur-slider::-webkit-slider-runnable-track,#beauticode-console-page .bc-volume-slider::-webkit-slider-runnable-track,#beauticode-console-page .bc-alpha-slider::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--dsw-alias-border-l3)}
 #beauticode-console-page .bc-blur-slider::-webkit-slider-thumb,#beauticode-console-page .bc-volume-slider::-webkit-slider-thumb,#beauticode-console-page .bc-alpha-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border:.5px solid var(--dsw-alias-border-l4);border-radius:50%;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-shadow-lv1);cursor:pointer}
 #beauticode-console-page .bc-select{height:30px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer}
+/* 水平位置：三段式分段按钮，与下拉同高，选中态用 layer-1 底 + 主文字色。 */
+#beauticode-console-page .bc-seg{display:inline-flex;gap:2px;height:30px;padding:2px;box-sizing:border-box;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:var(--dsw-alias-bg-base)}
+#beauticode-console-page .bc-seg-btn{appearance:none;border:0;border-radius:6px;background:0 0;padding:0 10px;font-size:12px;line-height:24px;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background 120ms ease,color 120ms ease}
+#beauticode-console-page .bc-seg-btn:hover{color:var(--dsw-alias-label-primary)}
+#beauticode-console-page .bc-seg-btn[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-shadow-lv1)}
 #beauticode-console-page .bc-blur-value,#beauticode-console-page .bc-volume-value,#beauticode-console-page .bc-alpha-value{min-width:2.6em;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;text-align:right}
 #beauticode-console-page .bc-blur-reset,#beauticode-console-page .bc-volume-reset,#beauticode-console-page .bc-alpha-reset{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:8px;background:0 0;color:var(--dsw-alias-label-tertiary)}
 #beauticode-console-page .bc-blur-reset:hover,#beauticode-console-page .bc-volume-reset:hover,#beauticode-console-page .bc-alpha-reset:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
@@ -168,6 +173,17 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
     '<option value="tile">平铺重复</option>' +
     '<option value="center">居中原始</option>' +
     "</select>" +
+    "</div></div>" +
+    '<div class="bc-row"><div class="bc-row-text">' +
+    '<span class="bc-row-title">水平位置</span>' +
+    '<span class="bc-row-desc">竖屏视频、竖图留边时的落位；铺满裁切下只影响取景偏移</span>' +
+    "</div>" +
+    '<div class="bc-control">' +
+    '<span class="bc-seg" role="group" aria-label="壁纸水平位置">' +
+    '<button type="button" class="bc-seg-btn" data-align="left" aria-pressed="false">靠左</button>' +
+    '<button type="button" class="bc-seg-btn" data-align="center" aria-pressed="true">居中</button>' +
+    '<button type="button" class="bc-seg-btn" data-align="right" aria-pressed="false">靠右</button>' +
+    "</span>" +
     "</div></div>" +
     '<div class="bc-row"><div class="bc-row-text">' +
     '<span class="bc-row-title">会话区不透明度</span>' +
@@ -380,6 +396,8 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
   let muted = true;
   // 壁纸布局（cover/contain/fill/tile/center），由宿主 modes 持久化
   let fit = "cover";
+  // 壁纸水平位置（left/center/right）：竖屏视频/竖图留边时靠左中右摆放
+  let align = "center";
   // 0-100 percentage mirrored from the host. It is a level, not the mute
   // state: the host derives mute from a 0% level and restores the level when
   // unmuting, so the slider and the sound pill can never disagree.
@@ -658,6 +676,14 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
     ) {
       fit = document.documentElement.dataset.bcFit;
     }
+    // 水平位置同理：status 不带 align，就退回主页面上的 data-bc-fit-align。
+    if (["left", "center", "right"].includes(data.align)) {
+      align = data.align;
+    } else if (
+      ["left", "center", "right"].includes(document.documentElement.dataset.bcFitAlign)
+    ) {
+      align = document.documentElement.dataset.bcFitAlign;
+    }
     if (data.volume != null && Number.isFinite(Number(data.volume))) {
       volume = clampVolume(Number(data.volume));
     }
@@ -666,6 +692,7 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
     renderVolume();
     renderForeground();
     renderFit();
+    renderAlign();
     const themes = Array.isArray(data.themes) ? data.themes : [];
     if (themes.length === 0) {
       themesBox.hidden = true;
@@ -1072,6 +1099,27 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
       }
     })();
   });
+  // 水平位置：三枚分段按钮共用一个 mode 键，点了立刻发、宿主广播后回填。
+  for (const button of page.querySelectorAll(".bc-seg-btn[data-align]")) {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const value = button.dataset.align;
+      if (!["left", "center", "right"].includes(value)) return;
+      void (async () => {
+        try {
+          const result = await request("/__beauticode/ui/mode", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ align: value }),
+          });
+          applyModeResult(result);
+          if (result?.message) showMessage(result.message);
+        } catch (error) {
+          showMessage(error instanceof Error ? error.message : String(error));
+        }
+      })();
+    });
+  }
   // Each knob restores its own shipped default: 20% for the two region
   // alphas, an opaque plate for the two overrides.
   function bindAlphaReset(button, patch) {
@@ -1146,10 +1194,22 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
     }
     if (typeof result.foregroundOnly === "boolean") foregroundOnly = result.foregroundOnly;
     if (["cover", "contain", "fill", "tile", "center"].includes(result.fit)) fit = result.fit;
+    if (["left", "center", "right"].includes(result.align)) align = result.align;
     renderSound();
     renderVolume();
     renderForeground();
     renderFit();
+    renderAlign();
+  }
+
+  // 水平位置：选中态跟着 align 走，宿主广播/回填后同步按钮的 aria-pressed。
+  function renderAlign() {
+    for (const button of page.querySelectorAll(".bc-seg-btn[data-align]")) {
+      button.setAttribute(
+        "aria-pressed",
+        button.dataset.align === align ? "true" : "false",
+      );
+    }
   }
 
   // 壁纸布局下拉：值跟着宿主的 modes 走，切换后立刻回填，避免界面与实际不一致。
