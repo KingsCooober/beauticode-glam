@@ -397,6 +397,24 @@ html[data-bc-fish="true"] #root{opacity:0!important;visibility:hidden!important;
 .beauticode-progress button:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
 .beauticode-progress button:focus-visible{outline:1px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .beauticode-progress button svg{width:14px;height:14px;display:block;pointer-events:none}
+/* 标题栏「选择背景视频」浮层：fixed 定位，避开头部容器的 overflow 裁剪。
+   列表来自已记住的本地目录；点一项立即切换，不复制、不存主题。 */
+.beauticode-picker{position:fixed;z-index:2147483000;width:300px;max-height:360px;display:flex;flex-direction:column;padding:8px;box-sizing:border-box;border:.5px solid var(--dsw-alias-border-l3,rgba(0,0,0,.12));border-radius:12px;background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 12px 32px rgba(0,0,0,.18);font-size:12px;color:var(--dsw-alias-label-primary,#111)}
+.beauticode-picker[hidden]{display:none}
+.beauticode-picker-head{display:flex;align-items:center;gap:6px;padding:2px 2px 8px;border-bottom:.5px solid var(--dsw-alias-border-l2,rgba(0,0,0,.08))}
+.beauticode-picker-title{flex:1;font-weight:600;font-size:12px;color:var(--dsw-alias-label-primary,#111)}
+.beauticode-picker-head button{cursor:pointer;border:0;border-radius:6px;background:0 0;padding:4px 6px;font-size:12px;color:var(--dsw-alias-label-secondary,#5b6472);white-space:nowrap}
+.beauticode-picker-head button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06));color:var(--dsw-alias-label-primary,#111)}
+.beauticode-picker-list{overflow:auto;padding:4px 0;display:flex;flex-direction:column;gap:1px}
+.beauticode-picker-item{display:flex;align-items:center;gap:6px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:0 0;cursor:pointer;text-align:left;font-size:12px;color:var(--dsw-alias-label-primary,#111)}
+.beauticode-picker-item:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06))}
+.beauticode-picker-item[aria-selected="true"]{background:var(--dsw-alias-interactive-bg-selected,rgba(76,110,245,.12));font-weight:600}
+.beauticode-picker-item:disabled{opacity:.5;cursor:default}
+.beauticode-picker-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.beauticode-picker-meta{margin-left:auto;flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b93a3);font-variant-numeric:tabular-nums}
+.beauticode-picker-empty{padding:16px 8px;text-align:center;color:var(--dsw-alias-label-secondary,#5b6472);line-height:1.6}
+.beauticode-picker-empty[hidden]{display:none}
+.beauticode-toast{position:fixed;z-index:2147483001;right:24px;bottom:24px;max-width:320px;padding:8px 12px;border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);border:.5px solid var(--dsw-alias-border-l3,rgba(0,0,0,.12));box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:12px;line-height:1.5;color:var(--dsw-alias-label-primary,#111)}
 /* 用户手动关闭壁纸：整块背景舞台隐藏，露出 DSH 原底色。
    用 visibility+opacity 而不是 display:none —— 舞台留着，视频还能原地恢复，
    不必重新 apply 一遍。 */
@@ -2140,6 +2158,12 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     let label = null;
     let pauseBtn = null;
     let toggleBtn = null;
+    // 「选择背景视频」浮层（挂 body，懒创建；切路由重建头部时复用）
+    let pickBtn = null;
+    let picker = null;
+    let pickerList = null;
+    let pickerEmpty = null;
+    let pickerWired = false;
     let boundVideo = null;
     let scrubbing = false;
 
@@ -2195,6 +2219,16 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       toggleBtn.title = "关闭 / 开启背景壁纸";
       toggleBtn.innerHTML = ICON_ON;
 
+      // 「选择背景视频」：放在开关左侧，点开是目录视频列表 + 原生选择入口。
+      pickBtn = document.createElement("button");
+      pickBtn.type = "button";
+      pickBtn.className = "beauticode-pick-video";
+      pickBtn.setAttribute("aria-label", "选择背景视频");
+      pickBtn.setAttribute("aria-haspopup", "dialog");
+      pickBtn.title = "选择背景视频（本地目录 / 本地文件）";
+      pickBtn.innerHTML = ICON_VIDEO;
+      pickBtn.addEventListener("click", togglePicker);
+
       pauseBtn.addEventListener("click", (event) => {
         event.stopPropagation();
         // 有视频就翻转暂停态；纯图片壁纸时该按钮无意义，直接忽略。
@@ -2217,8 +2251,8 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
         update();
       });
 
-      // 进度条在左、按钮分两侧：暂停在进度条左侧，开关在最右。
-      host.append(pauseBtn, range, label, toggleBtn);
+      // 进度条在左、按钮分两侧：暂停在进度条左侧，选视频与开关在最右。
+      host.append(pauseBtn, range, label, pickBtn, toggleBtn);
       corner.append(host);
       renderButtons();
       // input=按住拖动，change=松手提交：拖动期间暂停同步，松手才 seek，
@@ -2250,6 +2284,8 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       label = null;
       pauseBtn = null;
       toggleBtn = null;
+      pickBtn = null;
+      closePicker();
       scrubbing = false;
       bindVideo(null);
     }
@@ -2264,6 +2300,242 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8z" stroke-linecap="round"/><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/></svg>';
     const ICON_OFF =
       '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8z" stroke-linecap="round"/><path d="M3 13 13 3" stroke-linecap="round"/></svg>';
+    const ICON_VIDEO =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.8" y="3.8" width="8.6" height="8.4" rx="1.6"/><path d="M10.4 7.3 14 5.4v5.2l-3.6-1.9" stroke-linejoin="round"/></svg>';
+
+    // ---- 标题栏「选择背景视频」浮层 ----
+    // 数据面：目录来自 localStorage（与美化控制台同一个键），点一项交给
+    // /ui/video-dir/apply；「选择文件…」走原生选择器 + /ui/apply-picked。
+    // 两条路都是 source:"local" + persistTheme:false，不复制、不存主题。
+    const VIDEO_DIR_KEY = "beauticode-video-dir";
+    const VIDEO_CURRENT_KEY = "beauticode-video-current";
+    let toastTimer = null;
+
+    function readStore(key) {
+      try {
+        return localStorage.getItem(key) || "";
+      } catch {
+        return "";
+      }
+    }
+
+    function writeStore(key, value) {
+      try {
+        if (value) localStorage.setItem(key, value);
+        else localStorage.removeItem(key);
+      } catch {
+        /* 隐私模式不可写，忽略 */
+      }
+    }
+
+    function formatSize(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return "";
+      const mb = bytes / (1024 * 1024);
+      return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+    }
+
+    function toast(message) {
+      if (!message) return;
+      let node = document.querySelector(".beauticode-toast");
+      if (!node) {
+        node = document.createElement("div");
+        node.className = "beauticode-toast";
+        document.body.append(node);
+      }
+      node.textContent = message;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        node?.remove();
+      }, 2600);
+    }
+
+    async function uiPost(url, body) {
+      const response = await fetch(url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+      });
+      const data = await response.json().catch(() => null);
+      if (!data) throw new Error(`请求失败（${response.status}）`);
+      if (data.ok === false) throw new Error(data.error || "操作失败。");
+      return data;
+    }
+
+    function closePicker() {
+      if (picker) picker.hidden = true;
+    }
+
+    function placePicker() {
+      if (!picker || !pickBtn) return;
+      const rect = pickBtn.getBoundingClientRect();
+      const width = 300;
+      const viewport = globalThis.innerWidth || 1280;
+      const right = Math.max(8, Math.min(viewport - width - 8, viewport - rect.right));
+      picker.style.right = `${Math.round(right)}px`;
+      picker.style.top = `${Math.round(rect.bottom + 8)}px`;
+    }
+
+    function ensurePicker() {
+      if (picker?.isConnected) return picker;
+      picker = document.createElement("div");
+      picker.className = "beauticode-picker";
+      picker.hidden = true;
+      picker.setAttribute("role", "dialog");
+      picker.setAttribute("aria-label", "选择背景视频");
+
+      const head = document.createElement("div");
+      head.className = "beauticode-picker-head";
+      const title = document.createElement("span");
+      title.className = "beauticode-picker-title";
+      title.textContent = "背景视频";
+      const fileBtn = document.createElement("button");
+      fileBtn.type = "button";
+      fileBtn.textContent = "选择文件…";
+      fileBtn.title = "用系统文件选择器挑一个视频，直接应用（不复制）";
+      const dirBtn = document.createElement("button");
+      dirBtn.type = "button";
+      dirBtn.textContent = "选目录…";
+      dirBtn.title = "指定本地视频目录，之后可在这里快速切换";
+      head.append(title, fileBtn, dirBtn);
+
+      pickerList = document.createElement("div");
+      pickerList.className = "beauticode-picker-list";
+      pickerList.setAttribute("role", "listbox");
+
+      pickerEmpty = document.createElement("div");
+      pickerEmpty.className = "beauticode-picker-empty";
+      pickerEmpty.hidden = true;
+
+      picker.append(head, pickerList, pickerEmpty);
+      document.body.append(picker);
+
+      fileBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        void pickVideoFile();
+      });
+      dirBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        void pickVideoDir();
+      });
+      picker.addEventListener("mousedown", (event) => event.stopPropagation());
+
+      if (!pickerWired) {
+        pickerWired = true;
+        document.addEventListener(
+          "mousedown",
+          (event) => {
+            if (!picker || picker.hidden) return;
+            if (picker.contains(event.target) || pickBtn?.contains(event.target)) return;
+            closePicker();
+          },
+          true,
+        );
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") closePicker();
+        });
+        globalThis.addEventListener("resize", () => {
+          if (picker && !picker.hidden) placePicker();
+        });
+      }
+      return picker;
+    }
+
+    async function loadPickerList() {
+      ensurePicker();
+      pickerList.replaceChildren();
+      pickerEmpty.hidden = true;
+      const dir = readStore(VIDEO_DIR_KEY);
+      if (!dir) {
+        pickerEmpty.hidden = false;
+        pickerEmpty.textContent =
+          "还没有设置视频目录。可以点「选目录…」挑一个文件夹，或用「选择文件…」直接选单个视频。";
+        return;
+      }
+      pickerEmpty.hidden = false;
+      pickerEmpty.textContent = "正在读取目录…";
+      try {
+        const data = await uiPost("/__beauticode/ui/video-dir/list", { dir });
+        const videos = Array.isArray(data.videos) ? data.videos : [];
+        if (!videos.length) {
+          pickerEmpty.textContent = "这个目录里没有 .mp4 / .mov 视频。";
+          return;
+        }
+        pickerEmpty.hidden = true;
+        const current = readStore(VIDEO_CURRENT_KEY);
+        for (const video of videos) {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "beauticode-picker-item";
+          item.dataset.path = video.path;
+          item.setAttribute("role", "option");
+          item.setAttribute("aria-selected", String(video.path === current));
+          item.title = video.path;
+          const nameEl = document.createElement("span");
+          nameEl.textContent = video.name;
+          const meta = document.createElement("span");
+          meta.className = "beauticode-picker-meta";
+          meta.textContent = video.playable ? formatSize(video.size) : "过大";
+          item.append(nameEl, meta);
+          if (!video.playable) item.disabled = true;
+          else item.addEventListener("click", () => void applyDirVideo(video.path));
+          pickerList.append(item);
+        }
+      } catch (error) {
+        pickerEmpty.hidden = false;
+        pickerEmpty.textContent = error instanceof Error ? error.message : String(error);
+      }
+    }
+
+    async function applyDirVideo(filePath) {
+      try {
+        closePicker();
+        await uiPost("/__beauticode/ui/video-dir/apply", { path: filePath });
+        writeStore(VIDEO_CURRENT_KEY, filePath);
+      } catch (error) {
+        toast(error instanceof Error ? error.message : String(error));
+      }
+    }
+
+    async function pickVideoFile() {
+      try {
+        const picked = await uiPost("/__beauticode/ui/pick", { kind: "video" });
+        if (picked.cancelled) return;
+        if (!picked.selectionId) throw new Error("没有拿到选择结果。");
+        closePicker();
+        const applied = await uiPost("/__beauticode/ui/apply-picked", {
+          selectionId: picked.selectionId,
+        });
+        if (applied.appliedPath) writeStore(VIDEO_CURRENT_KEY, applied.appliedPath);
+      } catch (error) {
+        toast(error instanceof Error ? error.message : String(error));
+      }
+    }
+
+    async function pickVideoDir() {
+      try {
+        const data = await uiPost("/__beauticode/ui/video-dir", {
+          dir: readStore(VIDEO_DIR_KEY),
+        });
+        if (data.cancelled) return;
+        writeStore(VIDEO_DIR_KEY, data.dir || "");
+        await loadPickerList();
+      } catch (error) {
+        toast(error instanceof Error ? error.message : String(error));
+      }
+    }
+
+    function togglePicker(event) {
+      event?.stopPropagation?.();
+      ensurePicker();
+      if (!picker.hidden) {
+        closePicker();
+        return;
+      }
+      placePicker();
+      picker.hidden = false;
+      void loadPickerList();
+    }
 
     function renderButtons() {
       if (!pauseBtn || !toggleBtn) return;

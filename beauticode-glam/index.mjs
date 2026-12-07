@@ -443,6 +443,11 @@ export function apply(ctx, config = {}) {
       }),
       ctx.webServer.register({
         kind: "exact",
+        path: "/__beauticode/ui/apply-picked",
+        handler: (req, res) => ui.applyPickedVideo(req, res),
+      }),
+      ctx.webServer.register({
+        kind: "exact",
         path: "/__beauticode/ui/import-selected",
         handler: (req, res) => ui.importSelected(req, res),
       }),

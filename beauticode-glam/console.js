@@ -1264,6 +1264,12 @@ div[role="dialog"][aria-modal="true"][data-bc-page="on"] nav button[aria-current
           body: JSON.stringify({ path: filePath }),
         });
         if (data?.ok === false) throw new Error(data.error || "应用失败。");
+        // 与标题栏浮层共用同一个"当前视频"键，列表高亮才对得上。
+        try {
+          localStorage.setItem("beauticode-video-current", filePath);
+        } catch {
+          /* ignore */
+        }
         showMessage(data.message || "已应用本地视频。");
       } catch (error) {
         showMessage(error instanceof Error ? error.message : String(error));

@@ -908,6 +908,50 @@ export function createBeauticodeUi({
       }
     },
 
+    /** 应用原生选择器刚选中的视频（零拷贝、不存主题）。 */
+    async applyPickedVideo(req, res) {
+      if (req.method !== "POST") {
+        res.writeHead(405).end();
+        return;
+      }
+      if (!isSameOrigin(req)) {
+        res.writeHead(403).end();
+        return;
+      }
+      const body = await readJson(req);
+      const selectionId =
+        typeof body?.selectionId === "string" ? body.selectionId.trim() : "";
+      if (!selectionId) {
+        sendJson(res, 400, { ok: false, error: "缺少选择令牌。" });
+        return;
+      }
+      pruneSelections();
+      const selected = pendingSelections.get(selectionId);
+      if (!selected) {
+        sendJson(res, 410, { ok: false, error: "文件选择已失效，请重新选择。" });
+        return;
+      }
+      if (selected.kind !== "video") {
+        sendJson(res, 400, { ok: false, error: "请选择一个视频文件。" });
+        return;
+      }
+      try {
+        const result = await actions.applyVideo({
+          path: selected.path,
+          persistTheme: false,
+          source: "local",
+        });
+        // 成功后才作废令牌：失败时用户可以直接重试同一次选择。
+        pendingSelections.delete(selectionId);
+        sendJson(res, 200, { ok: true, ...result, appliedPath: selected.path });
+      } catch (error) {
+        sendJson(res, 422, {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+
     async importSelected(req, res) {
       if (req.method !== "POST") {
         res.writeHead(405).end();
