@@ -428,21 +428,6 @@ export function apply(ctx, config = {}) {
       }),
       ctx.webServer.register({
         kind: "exact",
-        path: "/__beauticode/ui/video-dir",
-        handler: (req, res) => ui.pickVideoDir(req, res),
-      }),
-      ctx.webServer.register({
-        kind: "exact",
-        path: "/__beauticode/ui/video-dir/list",
-        handler: (req, res) => ui.listDirVideos(req, res),
-      }),
-      ctx.webServer.register({
-        kind: "exact",
-        path: "/__beauticode/ui/video-dir/apply",
-        handler: (req, res) => ui.applyDirVideo(req, res),
-      }),
-      ctx.webServer.register({
-        kind: "exact",
         path: "/__beauticode/ui/apply-picked",
         handler: (req, res) => ui.applyPickedVideo(req, res),
       }),
