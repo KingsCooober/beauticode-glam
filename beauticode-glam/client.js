@@ -2460,8 +2460,16 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
             : align === "right"
               ? ICON_ALIGN_RIGHT
               : ICON_ALIGN_CENTER;
-        alignBtn.title = `壁纸水平位置：${alignLabel}（点击切换）`;
-        alignBtn.setAttribute("aria-label", `壁纸水平位置：${alignLabel}，点击切换`);
+        // 旋转 90/270 且 cover/fill 时，画面在屏幕水平方向必然贴合，左右没有
+        // 可推的余量。提示一句，免得用户以为按钮失效。
+        const rotatedQuarter = desiredModes.rotate === 90 || desiredModes.rotate === 270;
+        const tightFit = desiredModes.fit === "cover" || desiredModes.fit === "fill";
+        const noRoomHint = rotatedQuarter && tightFit ? "；旋转铺满时左右无余量" : "";
+        alignBtn.title = `壁纸水平位置：${alignLabel}（点击切换${noRoomHint}）`;
+        alignBtn.setAttribute(
+          "aria-label",
+          `壁纸水平位置：${alignLabel}，点击切换${noRoomHint}`,
+        );
       }
 
       // 旋转按钮角度写进提示，图标固定顺时针。
