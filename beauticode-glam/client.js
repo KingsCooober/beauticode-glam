@@ -371,6 +371,18 @@ html[data-bc-rotate="270"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-rotate="270"] #beauticode-bg-stage .beauticode-media-slot video{transform:translate(-50%,-50%) rotate(270deg)}
 html[data-bc-rotate="180"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-rotate="180"] #beauticode-bg-stage .beauticode-media-slot video{transform:rotate(180deg)}
+/* 90/270 旋转后，元素的局部横轴指向屏幕纵轴，object-position:left/right 会变成
+   上下移动。要让按钮语义仍是「屏幕左中右」，必须把水平对齐映射到局部纵向：
+   顺时针 90° 时局部下→屏幕左、局部上→屏幕右；270° 正好相反。
+   双属性选择器特异性更高，压过上面的 data-bc-fit-align 规则。 */
+html[data-bc-rotate="90"][data-bc-fit-align="left"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="90"][data-bc-fit-align="left"] #beauticode-bg-stage .beauticode-media-slot video{object-position:center bottom}
+html[data-bc-rotate="90"][data-bc-fit-align="right"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="90"][data-bc-fit-align="right"] #beauticode-bg-stage .beauticode-media-slot video{object-position:center top}
+html[data-bc-rotate="270"][data-bc-fit-align="left"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="270"][data-bc-fit-align="left"] #beauticode-bg-stage .beauticode-media-slot video{object-position:center top}
+html[data-bc-rotate="270"][data-bc-fit-align="right"] #beauticode-bg-stage .beauticode-media-slot img,
+html[data-bc-rotate="270"][data-bc-fit-align="right"] #beauticode-bg-stage .beauticode-media-slot video{object-position:center bottom}
 /* tile：<img> 不能重复，隐藏它，由舞台的 background-repeat 负责平铺 */
 html[data-bc-fit-tile="true"] #beauticode-bg-stage .beauticode-media-slot img,
 html[data-bc-fit-tile="true"] #beauticode-bg-stage .beauticode-media-slot video{visibility:hidden}
