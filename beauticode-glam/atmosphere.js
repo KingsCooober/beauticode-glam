@@ -71,16 +71,10 @@
       document.head.append(style);
     }
     style.textContent = `
-#beauticode-gallery-bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#0b1018}
-#beauticode-gallery-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;display:block;pointer-events:none;z-index:0;image-rendering:auto;-webkit-backface-visibility:hidden}
-#beauticode-gallery-bg canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;mix-blend-mode:soft-light;opacity:.32}
-/* Gallery replaces the ordinary media stage: consume the same preferences
-   here, with the dim layer above water highlights and below foreground UI (#86). */
-html[data-bc-gallery="true"][data-bc-bg-blur="true"] #beauticode-gallery-bg img{filter:blur(var(--bc-bg-blur,0px))}
-html[data-bc-gallery="true"][data-bc-dim-user="true"] #beauticode-gallery-bg::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:rgba(0,0,0,var(--bc-dim))}
-html[data-bc-gallery="true"][data-bc-dim-user="true"][data-bc-resolved-tone="light"] #beauticode-gallery-bg::after{background:rgba(255,255,255,var(--bc-dim))}
-html[data-bc-gallery="true"] #beauticode-bg-stage{background:transparent!important}
-html[data-bc-gallery="true"] #beauticode-bg-stage::after{display:none!important;background:transparent!important}
+/* 画窗壁纸已并入壁纸舞台：图片仍由 stage 的 media slot 正常渲染，这里只负责
+   叠一层水波 canvas，并把画窗专属的半透明配色挂到 body 上。
+   这样布局 / 水平位置 / 旋转 / 关闭壁纸对画窗同样生效，也省掉一份 4K 解码。 */
+.beauticode-water{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;mix-blend-mode:soft-light;opacity:.32}
 html[data-bc-gallery="true"],html[data-bc-gallery="true"] body{background:transparent!important}
 html[data-bc-gallery="true"] body{
   --dsw-alias-bg-base:rgba(17,20,27,.10);
@@ -97,10 +91,6 @@ html[data-bc-resolved-tone="light"][data-bc-gallery="true"] body{
   --dsw-specific-sidebar-fill:rgba(255,255,255,.36);
 }
 html[data-bc-gallery="true"] #root{position:relative;z-index:1;background:transparent!important}
-/* Native fade classes belong to scroll content, not decorative overlays.
-   Hiding them feeds zero geometry back into DSH's ResizeObserver loop (#87). */
-html[data-bc-gallery="true"] #beauticode-bg-stage img,
-html[data-bc-gallery="true"] #beauticode-bg-stage video{opacity:0!important}
 html[data-bc-fish="true"] #root{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 `;
     return style;
@@ -108,18 +98,9 @@ html[data-bc-fish="true"] #root{opacity:0!important;visibility:hidden!important;
 
   const runtime = {
     windowMode: "closed",
-    layer: null,
-    token: 0,
-    loop: 0,
-    lastTick: 0,
+    // 当前挂载的水波层：{ canvas, water, raf, lastTick }
+    water: null,
   };
-
-  function stopLoop() {
-    if (runtime.loop) {
-      cancelAnimationFrame(runtime.loop);
-      runtime.loop = 0;
-    }
-  }
 
   function attachWater(canvas) {
     const dpr = () => Math.max(1, Math.min(2, window.devicePixelRatio || 1));
@@ -240,59 +221,70 @@ html[data-bc-fish="true"] #root{opacity:0!important;visibility:hidden!important;
     }
   }
 
-  function closeLayer() {
-    stopLoop();
-    runtime.layer?.water?.destroy();
-    runtime.layer?.node.remove();
-    runtime.layer = null;
-    markPage(false);
+  // 水波不再自带图片层：画窗图由壁纸舞台的 media slot 正常渲染（可被布局、
+  // 旋转、对齐、关闭壁纸统一管理），这里只往舞台里叠一层 canvas。
+  function unmountWater() {
+    const state = runtime.water;
+    if (!state) return;
+    runtime.water = null;
+    cancelAnimationFrame(state.raf);
+    try {
+      state.water.destroy();
+    } catch {
+      /* 卸载阶段不要因为单个监听器异常打断清理。 */
+    }
+    state.canvas.remove();
   }
 
-  async function openLayer() {
-    const token = (runtime.token += 1);
+  function mountWater(attempt = 0) {
     ensureStyle();
-    closeLayer();
-    markPage(true);
-    const node = document.createElement("div");
-    node.id = ROOT_ID;
-    node.setAttribute("aria-hidden", "true");
-    const image = document.createElement("img");
-    image.alt = "";
-    image.decoding = "async";
-    image.fetchPriority = "high";
-    image.draggable = false;
-    const canvas = document.createElement("canvas");
-    node.append(image, canvas);
-    document.body.prepend(node);
-
-    await new Promise((resolve) => {
-      image.onload = resolve;
-      image.onerror = resolve;
-      image.src = CANVAS_URL;
-    });
-    if (token !== runtime.token || runtime.windowMode === "closed") {
-      node.remove();
+    if (attempt === 0) {
+      unmountWater();
+      // 旧版本把画窗画在独立层 #beauticode-gallery-bg 里，升级后可能残留，
+      // 顺手清掉，避免壁纸被一张旧图盖住。
+      document.getElementById(ROOT_ID)?.remove();
+    }
+    // 舞台由 apply 流程创建，可能比这里晚一拍；短暂重试，超时后放弃。
+    if (runtime.windowMode !== "on") return;
+    const stage = document.getElementById("beauticode-bg-stage");
+    if (!stage) {
+      if (attempt < 10) setTimeout(() => mountWater(attempt + 1), 100);
       return;
     }
-
+    if (stage.querySelector(".beauticode-water")) return;
+    const canvas = document.createElement("canvas");
+    canvas.className = "beauticode-water";
+    canvas.setAttribute("aria-hidden", "true");
+    stage.append(canvas);
     const water = attachWater(canvas);
-    runtime.layer = { node, water };
+    const state = { canvas, water, raf: 0, lastTick: 0 };
     const tick = (ts) => {
-      if (!runtime.layer) return;
-      if (ts - runtime.lastTick > 32) {
-        runtime.lastTick = ts;
+      if (runtime.water !== state) return;
+      // 舞台被移除（清空背景）时 canvas 会一起离开 DOM，别再空转 rAF。
+      if (!state.canvas.isConnected) {
+        unmountWater();
+        return;
+      }
+      if (ts - state.lastTick > 32) {
+        state.lastTick = ts;
         water.render();
       }
-      runtime.loop = requestAnimationFrame(tick);
+      state.raf = requestAnimationFrame(tick);
     };
-    runtime.loop = requestAnimationFrame(tick);
+    runtime.water = state;
+    state.raf = requestAnimationFrame(tick);
   }
 
   function setWindowMode(mode) {
     const next = mode === "on" || mode === "window" || mode === "full" ? "on" : "closed";
     runtime.windowMode = next;
-    if (next === "closed") closeLayer();
-    else void openLayer();
+    if (next === "closed") {
+      unmountWater();
+      markPage(false);
+    } else {
+      markPage(true);
+      mountWater();
+    }
     return next;
   }
 

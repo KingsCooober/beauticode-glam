@@ -429,9 +429,6 @@ html[data-bc-fish="true"] #root{opacity:0!important;visibility:hidden!important;
    用 visibility+opacity 而不是 display:none —— 舞台留着，视频还能原地恢复，
    不必重新 apply 一遍。 */
 html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibility:hidden!important}
-/* 画窗（gallery 预设）走的是独立图层 #beauticode-gallery-bg，不挂在舞台里，
-   只隐藏舞台对它无效；这里一并压掉，作为 API 关闭失败时的兜底。 */
-html[data-bc-user-hidden="true"] #beauticode-gallery-bg{opacity:0!important;visibility:hidden!important}
 `;
   document.head.append(style);
 
