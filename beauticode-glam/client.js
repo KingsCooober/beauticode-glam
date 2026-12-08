@@ -429,6 +429,9 @@ html[data-bc-fish="true"] #root{opacity:0!important;visibility:hidden!important;
    用 visibility+opacity 而不是 display:none —— 舞台留着，视频还能原地恢复，
    不必重新 apply 一遍。 */
 html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibility:hidden!important}
+/* 画窗（gallery 预设）走的是独立图层 #beauticode-gallery-bg，不挂在舞台里，
+   只隐藏舞台对它无效；这里一并压掉，作为 API 关闭失败时的兜底。 */
+html[data-bc-user-hidden="true"] #beauticode-gallery-bg{opacity:0!important;visibility:hidden!important}
 `;
   document.head.append(style);
 
@@ -1805,7 +1808,8 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
   }
 
   function syncGallery(payload) {
-    const on = payload?.atmosphere?.preset === "gallery";
+    // 用户手动关闭壁纸时不要重新开画窗层：否则切一张画窗壁纸就把隐藏态顶掉了。
+    const on = payload?.atmosphere?.preset === "gallery" && localState.userHidden !== true;
     try {
       const sync = globalThis.BeauticodeAtmosphere?.setWindowMode?.(on ? "on" : "closed");
       if (sync && typeof sync.then === "function") void sync.catch(() => {});
@@ -2285,6 +2289,17 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
           document.documentElement.dataset.bcUserHidden = "true";
         } else {
           document.documentElement.removeAttribute("data-bc-user-hidden");
+        }
+        // 画窗壁纸在独立图层里，光隐藏舞台不够：关掉/重开 Atmosphere 层，
+        // 顺带停掉水波动画的 rAF。重开只在当前壁纸确实是画窗预设时进行。
+        try {
+          if (localState.userHidden) {
+            void globalThis.BeauticodeAtmosphere?.setWindowMode?.("closed");
+          } else if (committedPayload?.atmosphere?.preset === "gallery") {
+            void globalThis.BeauticodeAtmosphere?.setWindowMode?.("on");
+          }
+        } catch {
+          /* 层操作失败不影响舞台的显隐，CSS 兜底仍在。 */
         }
         syncPlaybackPolicy();
         renderButtons();
