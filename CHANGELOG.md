@@ -1,5 +1,20 @@
 # 更新日志
 
+## 1.7.0 — 2026-12-08
+
+### 移除
+
+- **内置「画窗」主题下线**：`bundledThemes` 不再注入 `builtin-gallery`，主题列表里不再出现
+- **水波氛围层下线**：`browser-injection` 不再注入 `atmosphere.js`，`syncGallery()` 退化为空实现，
+  水波 canvas、指针跟随、rAF 循环全部停止
+- 壁纸统一由壁纸舞台（`.beauticode-media-slot`）一套渲染，布局 / 水平位置 / 旋转 / 关闭壁纸
+  的行为不再有第二套路径
+
+### 说明
+
+- `atmosphere.js` 文件保留但不再加载，仅用于 `/__beauticode/atmosphere.js` 路由兼容
+- `presets.mjs` 的 internal / infernal 预设与 `applyPreset` 接口保持不变
+
 ## 1.6.0 — 2026-12-08
 
 ### 变更

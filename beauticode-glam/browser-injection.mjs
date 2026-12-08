@@ -2,7 +2,6 @@ import crypto from "node:crypto";
 
 const SCRIPT_PATHS = [
   "/__beauticode/transport.js",
-  "/__beauticode/atmosphere.js",
   "/__beauticode/client.js",
   "/__beauticode/console.js",
 ];

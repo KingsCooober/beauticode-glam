@@ -1,4 +1,6 @@
 //hello,starstreaming
+// 已停用：内置「画窗」主题与水波氛围层下线，壁纸统一由 client.js 的媒体舞台渲染。
+// 本文件不再被 browser-injection 注入（SCRIPT_PATHS 里已移除），保留仅为路由兼容。
 (() => {
   "use strict";
 

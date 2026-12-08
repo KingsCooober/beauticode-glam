@@ -1804,15 +1804,9 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
     document.documentElement.removeAttribute("data-bc-video-ready");
   }
 
-  function syncGallery(payload) {
-    // 用户手动关闭壁纸时不要重新开画窗层：否则切一张画窗壁纸就把隐藏态顶掉了。
-    const on = payload?.atmosphere?.preset === "gallery" && localState.userHidden !== true;
-    try {
-      const sync = globalThis.BeauticodeAtmosphere?.setWindowMode?.(on ? "on" : "closed");
-      if (sync && typeof sync.then === "function") void sync.catch(() => {});
-    } catch {
-      /* Atmosphere is optional and must never invalidate a rendered background. */
-    }
+  function syncGallery() {
+    // 画窗（内置 gallery 主题）与水波氛围层已下线，壁纸统一由媒体舞台渲染。
+    // 保留空实现只是为了不打断 apply 流程里的调用点。
   }
 
   async function applyBackground(payload, signal) {
@@ -1830,9 +1824,6 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
       document.getElementById("beauticode-bg-stage")?.remove();
       updateCommittedDom(payload);
       syncGallery(payload);
-      if (document.documentElement.dataset.bcGallery === "true") {
-        document.documentElement.dataset.bcActive = "true";
-      }
       await acknowledgeRender(payload, true, false);
       await acknowledgeMode();
       return;
@@ -2286,17 +2277,6 @@ html[data-bc-user-hidden="true"] #beauticode-bg-stage{opacity:0!important;visibi
           document.documentElement.dataset.bcUserHidden = "true";
         } else {
           document.documentElement.removeAttribute("data-bc-user-hidden");
-        }
-        // 画窗壁纸在独立图层里，光隐藏舞台不够：关掉/重开 Atmosphere 层，
-        // 顺带停掉水波动画的 rAF。重开只在当前壁纸确实是画窗预设时进行。
-        try {
-          if (localState.userHidden) {
-            void globalThis.BeauticodeAtmosphere?.setWindowMode?.("closed");
-          } else if (committedPayload?.atmosphere?.preset === "gallery") {
-            void globalThis.BeauticodeAtmosphere?.setWindowMode?.("on");
-          }
-        } catch {
-          /* 层操作失败不影响舞台的显隐，CSS 兜底仍在。 */
         }
         syncPlaybackPolicy();
         renderButtons();

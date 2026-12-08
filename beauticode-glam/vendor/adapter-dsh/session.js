@@ -1,6 +1,4 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { ApplyTransaction, BackgroundStore, MediaServerController, buildHostApplyPayload, defaultDataRoot, isLocalBackgroundSource, readDisplayModes, resolveSessionBundledThemes, resolveBackgroundImagePath, } from "../core/index.js";
+import { ApplyTransaction, BackgroundStore, MediaServerController, buildHostApplyPayload, defaultDataRoot, isLocalBackgroundSource, readDisplayModes, resolveBackgroundImagePath, } from "../core/index.js";
 import { DshHostApplier, dshTrustedOrigins, normalizeDshBaseUrl, normalizeVolume } from "./bridge.js";
 import { DSH_HOST_DESCRIPTOR } from "./host-descriptor.js";
 import { acquireDshInjectorLock } from "./injector-lock.js";
@@ -45,14 +43,8 @@ export class DshSession {
         this.baseUrl = normalizeDshBaseUrl(opts.baseUrl ?? "http://127.0.0.1:3080");
         this.store = new BackgroundStore({
             root: this.dataRoot,
-            bundledThemes: resolveSessionBundledThemes({
-                enabled: opts.bundledGallery,
-                imagePath: opts.bundledGalleryImagePath,
-                searchRoots: [
-                    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."),
-                    process.cwd(),
-                ],
-            }),
+            // 内置「画窗」主题已下线：只保留壁纸舞台这一套渲染路径。
+            bundledThemes: [],
         });
         this.media = new MediaServerController({
             enabled: true,
