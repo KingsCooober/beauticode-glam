@@ -1,5 +1,15 @@
 # 更新日志
 
+## 1.7.1 — 2026-12-15
+
+### 修复
+
+- **DSH 0.3.0 下插件接口全部 401（壁纸不生效 / 「背景」设置页不可用）**
+  - 原因：`dsh-host-webserver` 自 0.3.0 起将路由 `auth` 默认值改为 `"required"`，
+    而 `index.mjs` 注册的 22 个 `/__beauticode/*` 路由均未声明 `auth`，注入脚本与接口全部被拦
+  - `index.mjs`：全部 22 个 `ctx.webServer.register` 补 `auth: "anonymous"`；
+    安全模型不变（敏感 `/__beauticode/ui/*` 仍由插件自身的同源校验、桌面密钥与 token 守卫）
+
 ## 1.7.0 — 2026-12-08
 
 ### 移除

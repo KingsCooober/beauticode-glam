@@ -289,6 +289,7 @@ export function apply(ctx, config = {}) {
 
     const disposers = [
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/transport.js",
         handler: async (req, res) => {
@@ -306,6 +307,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/version",
         handler: async (req, res) => {
@@ -322,6 +324,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/atmosphere.js",
         handler: async (req, res) => {
@@ -339,6 +342,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/themes/bg-canvas.png",
         handler: async (req, res) => {
@@ -361,6 +365,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/themes/ice-frost.png",
         handler: async (req, res) => {
@@ -383,6 +388,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/client.js",
         handler: async (req, res) => {
@@ -405,6 +411,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/console.js",
         handler: async (req, res) => {
@@ -422,56 +429,67 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/status",
         handler: (req, res) => ui.status(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/import",
         handler: (req, res) => ui.importFile(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/pick",
         handler: (req, res) => ui.pickMedia(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/apply-picked",
         handler: (req, res) => ui.applyPickedVideo(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/import-selected",
         handler: (req, res) => ui.importSelected(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/clear",
         handler: (req, res) => ui.clear(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/mode",
         handler: (req, res) => ui.mode(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/theme/use",
         handler: (req, res) => ui.useTheme(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/theme/delete",
         handler: (req, res) => ui.deleteTheme(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ui/preset",
         handler: (req, res) => ui.applyPreset(req, res),
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/events",
         handler: async (req, res) => {
@@ -509,6 +527,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/apply",
         handler: async (req, res) => {
@@ -546,6 +565,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/mode",
         handler: async (req, res) => {
@@ -606,6 +626,7 @@ export function apply(ctx, config = {}) {
         },
       }),
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/status",
         handler: async (req, res) => {
@@ -627,6 +648,7 @@ export function apply(ctx, config = {}) {
       // session for the given clientId; clientId is a public correlation
       // id, not a secret.
       ctx.webServer.register({
+        auth: "anonymous",
         kind: "exact",
         path: "/__beauticode/ack",
         handler: async (req, res) => {
