@@ -25,7 +25,7 @@ else
   echo "提示：未找到 wallpapers/，跳过预置壁纸（插件仍可正常使用）"
 fi
 
-export DSH_PROFILE
+export DSH_PROFILE="$PROFILE"
 node - <<'NODEEOF'
 const fs = require('fs');
 const p = process.env.DSH_PROFILE + '/package.json';
