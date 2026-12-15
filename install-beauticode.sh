@@ -50,6 +50,8 @@ for c in "${PNPM_CANDIDATES[@]}"; do
   if [ -x "$c" ]; then PNPM_RUN=("$c"); break; fi
 done
 [ ${#PNPM_RUN[@]} -gt 0 ] || { echo "未找到 pnpm，请手动在 $PROFILE 运行 pnpm install"; exit 1; }
+# 同版本号覆盖安装时 pnpm 会跳过复制，这里先删掉已装副本再装，保证改动一定生效。
+rm -rf "$PROFILE/node_modules/beauticode-glam"
 (cd "$PROFILE" && "${PNPM_RUN[@]}" install) | tail -3
 
 grep -q "effectiveMuted" "$PROFILE/node_modules/beauticode-glam/client.js" \
